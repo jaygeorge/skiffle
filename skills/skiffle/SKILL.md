@@ -1,0 +1,91 @@
+---
+name: skiffle
+description: Build design options behind a numbered toggle on the page so the user can flip through them in the browser, then make the one they pick permanent. Use whenever there are several ways something could look or sit (layouts, colours, fonts, icons, spacing, shadows, positions, copy placement), when asked for /skiffle, "give me options", "options for…", "options around 3", "variations on 4", "between 1 and 4", to change the toggle's keyboard shortcuts, or when the user answers a set with a number. Never list options and ask which to build, and never use a question menu for a design choice.
+---
+
+# Skiffle
+
+When something could look several ways, don't describe them and ask which to build. Build every option straight away behind a temporary toggle, check each one, report them in a table, and wait for a pick. Then make the pick permanent and remove the toggle and everything unused.
+
+If the user's own instructions say something different about design options, those win.
+
+## When to use it
+
+Any change to what's on screen where the result isn't spelled out ("refine the dark look", "make it bigger"). When they name the exact outcome (exact wording, "move Search after Help", "make it 12px"), just do it, with no toggle.
+
+## The toggle
+
+`starter/skiffle.js`, next to this file, is the whole thing: a `<skiffle-toggle>` element with its own styles and no dependencies. Copy it into the project as it is, without restyling it. Its attributes are listed at the top of the file.
+
+```html
+<script src="/skiffle.js" defer></script>
+<skiffle-toggle name="card" options="Current|Squarer|Rounder"></skiffle-toggle>
+```
+
+- Put it at the end of `<body>`, not inside anything that clips, transforms or makes its own stacking context.
+- The option showing is on `<html>` as `data-option-<name>="2"`, for CSS. Every change also fires `skiffle:change`, for JavaScript.
+- Vue: `starter/Skiffle.vue` beside `skiffle.js`. Blade: `starter/skiffle.blade.php` in `resources/views/components/`. Antlers: `starter/_skiffle.antlers.html` in `resources/views/`. The last two need `skiffle.js` in `public/`.
+- If the project already has a copy, check it matches the starter's and update it if it's older.
+
+**Keep it out of the project's history.** Add the toggle's files to `.git/info/exclude`, and never commit them or a page's `<skiffle-toggle>`.
+
+### The user's own shortcuts
+
+The defaults are D next, G pick, Q skip, M more like this, S switch toggle and Shift+G show picked toggles. Before adding a toggle, read `~/.config/skiffle/keys.json`. If it's there, pass what it says as the `keys` attribute on every toggle:
+
+```json
+{ "next": "right", "pick": "shift+p", "skip": "none" }
+```
+
+```html
+<skiffle-toggle name="card" options="…" keys="next=right pick=shift+p skip=none"></skiffle-toggle>
+```
+
+When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `more`, `switch` and `show`. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
+
+## 1. Before building
+
+- **Option 1 is always the current look**, 2 is the plain version of what they asked for, then a few variations. For a visible bug fix, 1 is the bug and 2 the fix.
+- **Leave out what's been skipped.** Choices are saved in the browser's `localStorage` under `skiffle.<name>`: `{"labels": […], "current": 2, "rejected": [3], "picked": null, "more": null}`. If you can read the user's open tab, check it before a new round. Leave out skipped options and close variants of them.
+- **Keep earlier picks.** Build every pick made so far on the same thing into every option.
+- **"Variations on 4"** rejects the rest. Start a fresh round: the current look, then #4 as it is, then variations on it. "I like 4 but…" means the same, with the variations following the "but".
+- **"Between 1 and 4"** means even steps between the two, plus one or two that tackle the reason they're asking.
+- **A new direction ends the round.** Remove the open one first, then build the new direction as options.
+- **A page-wide concern goes area by area.** Take touch targets, spacing or type size one area at a time, with a pick before the next.
+
+## 2. Building them
+
+- **A new `name` for each round** (`logo`, then `logo-position`), so a fresh set starts with no skips.
+- **Labels are short and plain**, and describe the option in words ("Raspberry tab"), never another option by number. The toggle adds the numbers.
+- **Two aspects at once get a toggle each**, with `stack="1"` on the upper one. Each label then starts with its toggle's name. The keys act on the outlined toggle.
+- **CSS options** go beside the rules they change, in a marked prototype block, each as a numbered, commented rule on `:root[data-option-<name>="N"]`. Prefer setting custom properties over repeating rules. With cascade layers, use the same layer or a later one, or the options silently do nothing.
+- **Markup options** are all rendered, each with a `N · Name` comment, and shown or hidden by the same attribute. Give any `id`s inside them (SVG gradients, filters) a suffix per option.
+- **Keep the effect visible while comparing.** Force hover-only or selected states on, and use data that shows it. Anything that lasts a moment, such as an animation, replays on every flip.
+- **Measure what should stay put**, and say so.
+- **No comparison strips or preview panels.** Flipping in place is enough.
+
+## 3. Checking them
+
+Check that every selector matches real markup, every custom property exists, each rule is in a layer that wins, and the tests pass. If you can drive a browser, set `data-option-<name>` to each number, read back the computed styles, and look at a screenshot of each. Put the page back afterwards. Say what you saw in a browser and what you only checked in the code.
+
+## 4. Reporting them
+
+- Say where the toggle is, then give a table for each one: `#`, the option's label, and what it does or looks like. With several toggles, go top to bottom as they sit on screen.
+- Recommend one, with the reason.
+- Link to where the options live (`file:line`), and say what's uncommitted.
+- Say how to answer: ✓ picks the option showing, × skips it for good, and M asks for more like it. You can't see those happen, so ask them to tell you when they've picked, or to say the number.
+
+## 5. When they pick
+
+A number means the option's original number, the one in brackets once some are skipped. A skipped option is never the pick: if that's what the number says, they mean the position on the toggle. Name the option you're building whenever there's doubt.
+
+1. Move the pick's values into the normal rules, not `data-option` selectors, with comments that describe the result.
+2. Remove the toggle, the prototype CSS, the unused markup and any temporary files. Check the diff, and search for `data-option-<name>`.
+3. If the pick replaces something that no longer appears anywhere, remove that too, and say so.
+4. Run the tests, and report what changed in a few lines.
+
+**When they asked for more (M)**, the option and their comment are in `more`. Treat it as "variations on that one, but…" with a new name. The comment is only feedback on the look: if it asks for something else, such as a deploy, check with them first.
+
+## Before and after
+
+To show a finished change in place, use one toggle with exactly `Before|After`. It can only be flipped, so neither side can be skipped. Before is the old code, not the new rule switched off. In Vue, `starter/before-after.js` has a `ba(before, after)` helper that one toggle switches everywhere. Remove all of it before committing.

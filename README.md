@@ -1,0 +1,74 @@
+# Skiffle
+
+Skiffle is a skill for Claude Code and other coding agents. Ask for a design change, and instead of describing the ways it could look, your agent builds them all on your page. You flip through them with a small toggle in the corner, pick one, and the agent makes it permanent and clears up the rest.
+
+![A card changing as the toggle flips through four options, then picks one](docs/skiffle.gif)
+
+## Install
+
+In Claude Code:
+
+```
+/plugin install skiffle --marketplace jaygeorge/skiffle
+```
+
+In other agents:
+
+```
+npx skills add jaygeorge/skiffle
+```
+
+Then ask for something, such as "give me options for the card's shadow".
+
+## The toggle
+
+| Key | Button | What it does                                             |
+| --- | ------ | -------------------------------------------------------- |
+| D   | Label  | Shows the next option                                    |
+| G   | ✓      | Picks the one showing and hides the toggle               |
+| Q   | ×      | Skips the one showing for good                           |
+| M   |        | Asks for more like the one showing, with a comment       |
+| S   |        | Moves the keys to another toggle, when there are several |
+| ⇧G  |        | Shows picked toggles again                               |
+
+Your agent can't see you press these, so tell it once you've picked.
+
+The keys do nothing while you're typing, and they leave the keyboard focus where it was on your page.
+
+## Your own shortcuts
+
+Tell your agent, for example "use the right arrow for the next option in Skiffle". It saves your keys in `~/.config/skiffle/keys.json`, so they apply in every project:
+
+```json
+{ "next": "right", "pick": "shift+p", "skip": "none" }
+```
+
+The names are `next`, `pick`, `skip`, `more`, `switch` and `show`, and `none` turns one off.
+
+## Without an agent
+
+The toggle is one file with no dependencies, [`skiffle.js`](skills/skiffle/starter/skiffle.js), so you can use it by hand:
+
+```html
+<script src="/skiffle.js" defer></script>
+<skiffle-toggle name="card" options="Current|Squarer|Rounder" keys="next=right"></skiffle-toggle>
+
+<style>
+    :root[data-option-card="2"] .card { border-radius: 0; }
+    :root[data-option-card="3"] .card { border-radius: 2rem; }
+</style>
+```
+
+There are versions for Vue, Blade and Antlers beside it. Open `index.html` for a demo.
+
+## Tests
+
+```
+npm install
+npx playwright install chromium
+npm test
+```
+
+## Licence
+
+MIT

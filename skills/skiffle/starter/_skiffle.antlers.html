@@ -1,0 +1,8 @@
+{{#
+    The Skiffle toggle for Antlers. Copy skiffle.js into public/ too.
+        {{ partial:skiffle name="card" labels="Current|Squarer|Rounder" }}
+    Also takes storage_key, keys, and level="1" for a toggle above another (not "stack", which is an Antlers tag).
+    The option showing is on <html> as data-option-<name>.
+#}}
+<script src="/skiffle.js?v={{ now format='U' }}" defer></script>
+<skiffle-toggle name="{{ name }}" options="{{ labels }}" storage-key="{{ storage_key }}" keys="{{ keys }}" stack="{{ level }}"></skiffle-toggle>

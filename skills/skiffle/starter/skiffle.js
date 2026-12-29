@@ -1,0 +1,443 @@
+/*
+ * Skiffle: flip through design options on the page, then pick one.
+ *
+ *     <script src="/skiffle.js" defer></script>
+ *     <skiffle-toggle name="card" options="Current|Squarer|Rounder"></skiffle-toggle>
+ *
+ * The option showing is on <html> as data-option-<name>="2", for CSS (:root[data-option-card="2"] …), and every change fires
+ * skiffle:change with { name, option, label, picked, more }, for JavaScript. Options count from 1.
+ *
+ * Attributes
+ *     name          what the toggle is for; with several on a page it starts each label
+ *     options       the labels, separated by |. Exactly "Before|After" gives a plain switch: nothing to pick, skip or ask for
+ *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off
+ *     storage-key   where the choice is saved in localStorage (skiffle.<name>)
+ *     stack         0 for the bottom toggle, 1 for the one above; otherwise they stack in page order
+ *     theme         light or dark; otherwise it follows the system
+ */
+(() => {
+    if (customElements.get('skiffle-toggle')) return;
+
+    const KEYS = { next: 'd', pick: 'g', skip: 'q', more: 'm', switch: 's', show: 'shift+g' };
+    const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'];
+    const NAMES = { cmd: 'meta', command: 'meta', control: 'ctrl', option: 'alt', esc: 'escape', left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown', return: 'enter' };
+    const SYMBOLS = { arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: '↵', space: 'Space' };
+    const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+    const TEXT_FIELD = 'input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset]), textarea, select, [contenteditable]:not([contenteditable="false"])';
+    const CONTROL = 'a[href], button, input, select, textarea, summary, [tabindex]';
+
+    const toggles = new Set();
+    let driven = null; // The toggle the keys act on, when there are several
+    let lastPressed = null; // Where on the page was last clicked, which is where Tab carries on from
+
+    /** "Shift+G" and "g+shift" both become "shift+g" */
+    function tidyKey(text) {
+        const parts = text.toLowerCase().split('+').map((part) => NAMES[part] ?? part);
+        return [...MODIFIERS.filter((modifier) => parts.includes(modifier)), ...parts.filter((part) => !MODIFIERS.includes(part))].join('+');
+    }
+
+    /** The same form, from a key press */
+    function pressedKey(event) {
+        let key = event.key === ' ' ? 'space' : event.key.toLowerCase();
+        // Alt types other characters on a Mac, so go by the key itself
+        if (event.altKey && /^(Key|Digit)/.test(event.code)) key = event.code.replace(/^(Key|Digit)/, '').toLowerCase();
+        // ? and ! already need Shift, so it isn't part of their name
+        const shift = event.shiftKey && !(key.length === 1 && key === key.toUpperCase());
+        return [event.ctrlKey && 'ctrl', event.altKey && 'alt', shift && 'shift', event.metaKey && 'meta', key].filter(Boolean).join('+');
+    }
+
+    function showKey(key) {
+        const mac = { ctrl: '⌃', alt: '⌥', shift: '⇧', meta: '⌘' };
+        const name = (part) => SYMBOLS[part] ?? (part.length === 1 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1));
+        return key.split('+').map((part) => (MAC && mac[part]) || name(part)).join(MAC ? '' : '+');
+    }
+
+    function readKeys(text) {
+        const keys = { ...KEYS };
+        for (const pair of (text ?? '').split(/[\s,]+/).filter(Boolean)) {
+            const [action, key] = [pair.slice(0, pair.indexOf('=')), tidyKey(pair.slice(pair.indexOf('=') + 1))];
+            if (!(action in KEYS)) console.warn(`Skiffle: there's no "${action}" shortcut. There's ${Object.keys(KEYS).join(', ')}.`);
+            else if (!key || ['tab', 'escape', 'shift+tab'].includes(key)) console.warn(`Skiffle: ${key || 'nothing'} can't be the ${action} shortcut.`);
+            else keys[action] = key === 'none' ? null : key;
+        }
+        for (const [action, key] of Object.entries(keys)) {
+            const other = key && Object.keys(keys).find((name) => name !== action && keys[name] === key);
+            if (other) console.warn(`Skiffle: ${action} and ${other} are both ${showKey(key)}, so only the first of them works.`);
+        }
+        return keys;
+    }
+
+    const showing = () => [...toggles].filter((toggle) => !toggle.done).sort((a, b) => a.stack - b.stack);
+
+    /** Closes the gaps when a toggle hides or shows, and makes sure one of them has the keys */
+    function settle() {
+        const left = showing();
+        if (left.length && !left.includes(driven)) driven = left[0];
+        left.forEach((toggle, slot) => toggle.place(slot, slot === left.length - 1));
+        toggles.forEach((toggle) => toggle.render());
+    }
+
+    /** Leaves Tab where it was on the page. Closing the form or clicking the toggle would otherwise make it carry on from the toggle */
+    function restoreTab(element) {
+        if (element?.isConnected && element !== document.body) return element.focus({ preventScroll: true });
+        const start = lastPressed?.isConnected ? lastPressed : document.body;
+        const before = start.getAttribute('tabindex');
+        start.setAttribute('tabindex', '-1');
+        start.focus({ preventScroll: true });
+        start.blur();
+        if (before === null) start.removeAttribute('tabindex');
+        else start.setAttribute('tabindex', before);
+    }
+
+    window.addEventListener('pointerdown', (event) => {
+        if (!event.target.closest?.('skiffle-toggle')) lastPressed = event.target;
+    }, true);
+
+    window.addEventListener('keydown', (event) => {
+        if (event.defaultPrevented || !event.key || !toggles.size) return;
+        const target = event.composedPath()[0];
+        if (target.closest?.(TEXT_FIELD)) return;
+        const pressed = pressedKey(event);
+        // Enter, Space and the arrows already mean something on a button, link or radio button
+        if (/^(enter|space|arrow.+|home|end|page.+)$/.test(pressed) && target.closest?.(CONTROL)) return;
+
+        const left = showing();
+        const active = left.includes(driven) ? driven : left[0];
+        // Every toggle answers "show", as the picked ones are hidden and can't be the outlined one
+        const picked = [...toggles].filter((toggle) => toggle.picked !== null && toggle.shortcuts.show === pressed);
+        if (picked.length) {
+            event.preventDefault();
+            if (!event.repeat) picked.forEach((toggle) => toggle.showPicked());
+            return;
+        }
+        if (!active) return;
+        const action = Object.keys(KEYS).find((name) => name !== 'show' && active.shortcuts[name] === pressed);
+        if (!action || active.asking || (action === 'switch' && left.length < 2) || (active.isBeforeAfter && !['next', 'switch'].includes(action))) return;
+
+        event.preventDefault();
+        if (action === 'next') active.next();
+        // Holding a key down only does the others once
+        else if (event.repeat) return;
+        else if (action === 'switch') { driven = left[(left.indexOf(active) + 1) % left.length]; settle(); }
+        else active[action === 'more' ? 'ask' : action]();
+    });
+
+    const html = `
+        <style>
+            :host { display: contents; }
+            .pill {
+                --line: #d6d6d6; --back: #fff; --text: #222; --mark: #efefef; --mark-text: #666; --mark-over: #e0e0e0; --mark-over-text: #222;
+                position: fixed; inset-inline-start: 1rem; z-index: 2147483647;
+                display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: calc(100vw - 2rem);
+                padding: 4px; border: 1px solid var(--line); border-radius: 999px;
+                background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); color: var(--text);
+                font: 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: normal; text-align: start; text-transform: none;
+            }
+            .pill.is-dark { --line: #444; --back: #2a2a2a; --text: #eee; --mark: #3a3a3a; --mark-text: #bbb; --mark-over: #4a4a4a; --mark-over-text: #fff; }
+            .pill.is-done { display: none; }
+            .pill.is-before-after { padding-inline: 14px; }
+            /* With several toggles, the outlined one gets the keys */
+            .pill.is-driven { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
+            .pill.is-idle:not(:hover, :focus-within) { color: #808080; }
+            [hidden] { display: none !important; }
+            button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+            button:focus-visible { outline: 2px solid; outline-offset: 2px; }
+
+            .next { display: grid; grid-template-columns: minmax(0, auto); min-width: 0; padding: 6px 0; border-radius: 4px; text-align: start; }
+            .label { grid-area: 1 / 1; display: flex; min-width: 0; line-height: 1.3; white-space: nowrap; }
+            .label.is-sizer { visibility: hidden; }
+            .label-name { overflow: hidden; text-overflow: ellipsis; }
+            .label-number { flex-shrink: 0; margin-inline-start: 1ch; }
+
+            .mark {
+                display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 34px; height: 34px;
+                border-radius: 999px; background: var(--mark); color: var(--mark-text); font-size: 18px; line-height: 1;
+            }
+            .mark:is(:hover, :focus-visible):not(:disabled) { background: var(--mark-over); color: var(--mark-over-text); }
+            .mark:disabled { cursor: default; opacity: 0.4; }
+            .mark.is-picked, .mark.is-picked:is(:hover, :focus-visible) { background: var(--text); color: var(--back); }
+
+            .help { position: absolute; inset: auto auto calc(100% + 6px) 9px; }
+            .help button {
+                display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 1px solid var(--line);
+                border-radius: 999px; background: var(--back); font-size: 12px; line-height: 1; cursor: help;
+            }
+            .trim { text-box: trim-both cap alphabetic; }
+            .keys {
+                position: absolute; inset: auto auto 0 calc(100% + 6px); display: none; grid-template-columns: auto auto; align-items: center;
+                gap: 8px 12px; padding: 12px 14px; border: 1px solid #8884; border-radius: 14px; background: var(--back);
+                box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap; pointer-events: none;
+            }
+            .help:is(:hover, :focus-within) .keys { display: grid; }
+            kbd { justify-self: start; padding: 4px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 10%, transparent); font: inherit; }
+
+            .more:popover-open {
+                position: fixed; inset: auto auto auto 1rem; box-sizing: border-box; width: 22rem; max-width: calc(100vw - 2rem); margin: 0; padding: 14px;
+                border: 1px solid #8884; border-radius: 14px; background: var(--back); box-shadow: 0 4px 16px rgb(0 0 0 / 0.16); color: inherit;
+            }
+            form { display: grid; grid-template-columns: 1fr auto; gap: 10px 8px; margin: 0; }
+            form label { grid-column: 1 / -1; line-height: 1.4; }
+            form :is(input, button) { box-sizing: border-box; height: 34px; margin: 0; padding: 0 12px; border-radius: 8px; color: inherit; font: inherit; }
+            form input { width: 100%; min-width: 0; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: transparent; }
+            form input:focus-visible { outline: 2px solid; outline-offset: -1px; }
+            form button { display: grid; place-items: center; background: color-mix(in srgb, currentColor 12%, transparent); }
+            form button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 22%, transparent); }
+
+            /* Beside the pill once more have been asked for, with a light running through the words */
+            .note { position: absolute; inset: 50% auto auto calc(100% + 8px); translate: 0 -50%; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+            .is-asked .note { padding: 9px 12px; background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+            .note span {
+                background: linear-gradient(100deg, currentColor 40%, color-mix(in srgb, currentColor 20%, transparent) 50%, currentColor 60%) 150% 0 / 200% 100%;
+                background-clip: text; -webkit-text-fill-color: transparent; animation: light 2s linear infinite;
+            }
+            @keyframes light { to { background-position: -50% 0; } }
+            @media (prefers-reduced-motion: reduce) { .note span { animation: none; } }
+            /* No room beside it on a phone, so above */
+            @media (width < 760px) { .note { inset: auto auto calc(100% + 5px) 40px; translate: none; } }
+        </style>
+        <div class="pill" part="pill">
+            <div class="more" popover="manual">
+                <form>
+                    <label for="comment"></label>
+                    <input id="comment" type="text" placeholder="Anything to change? (optional)" autocomplete="off">
+                    <button type="submit"><span class="trim">Ask</span></button>
+                </form>
+            </div>
+            <div class="note" role="status"><span></span></div>
+            <div class="help">
+                <button type="button" aria-label="Keyboard shortcuts" aria-describedby="keys"><span class="trim">?</span></button>
+                <div class="keys" id="keys" role="tooltip"></div>
+            </div>
+            <button type="button" class="mark pick" aria-label="Pick this option"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg></button>
+            <button type="button" class="next"></button>
+            <button type="button" class="mark skip" aria-label="Skip this option">×</button>
+        </div>`;
+
+    class SkiffleToggle extends HTMLElement {
+        static observedAttributes = ['name', 'options', 'keys', 'storage-key', 'stack', 'theme'];
+
+        constructor() {
+            super();
+            this.attachShadow({ mode: 'open' }).innerHTML = html;
+            this.$ = (selector) => this.shadowRoot.querySelector(selector);
+            this.shortcuts = KEYS;
+            this.labels = [];
+            this.reset();
+
+            const pill = this.$('.pill');
+            // Clicking never takes focus from the page, so an open menu or focused field stays as it is while options flip
+            pill.addEventListener('mousedown', (event) => { if (!event.target.closest('.more')) event.preventDefault(); });
+            // For the keyboard, focus is already in the toggle and stays there; only a mouse click has detail
+            pill.addEventListener('click', (event) => {
+                if (driven !== this) { driven = this; settle(); }
+                if (event.detail && !this.asking && !this.hasFocus) restoreTab(document.activeElement);
+            });
+            this.$('.next').addEventListener('click', () => this.next());
+            this.$('.pick').addEventListener('click', () => this.pick());
+            this.$('.skip').addEventListener('click', () => this.skip());
+            this.$('.more').addEventListener('keydown', (event) => {
+                event.stopPropagation();
+                if (event.key === 'Escape') { event.preventDefault(); this.stopAsking(); }
+            });
+            this.$('form').addEventListener('submit', (event) => { event.preventDefault(); this.send(); });
+            matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.isConnected && this.render());
+        }
+
+        connectedCallback() {
+            toggles.add(this);
+            this.load();
+        }
+
+        disconnectedCallback() {
+            toggles.delete(this);
+            document.documentElement.removeAttribute(`data-option-${this.name}`);
+            settle();
+        }
+
+        attributeChangedCallback(attribute, before, after) {
+            if (!this.isConnected || before === after || !toggles.has(this)) return;
+            if (attribute === 'name' && before) document.documentElement.removeAttribute(`data-option-${before}`);
+            this.load();
+        }
+
+        get name() { return this.getAttribute('name') || 'design'; }
+        get storageKey() { return this.getAttribute('storage-key') || `skiffle.${this.name}`; }
+        get stack() { return Number(this.getAttribute('stack')) || 0; }
+        get options() { return this.getAttribute('options') ?? ''; }
+        get keys() { return this.getAttribute('keys'); }
+        get theme() { return this.getAttribute('theme'); }
+        get isBeforeAfter() { return this.labels.join('|') === 'Before|After'; }
+        get left() { return this.labels.map((label, index) => index + 1).filter((option) => !this.rejected.includes(option)); }
+        /** Picked, so there's nothing left to choose and it hides */
+        get done() { return this.picked !== null && !this.peeking; }
+        get hasFocus() { return this.shadowRoot.activeElement !== null; }
+
+        reset() {
+            Object.assign(this, { current: 1, rejected: [], picked: null, more: null, peeking: false });
+        }
+
+        load() {
+            this.stopAsking();
+            this.shortcuts = readKeys(this.keys);
+            this.labels = this.options.split('|').map((label) => label.trim()).filter(Boolean);
+            this.reset();
+            try {
+                const saved = JSON.parse(localStorage.getItem(this.storageKey) ?? '{}');
+                // A save from another set under the same name doesn't count, or its skips would hit the wrong options
+                if (saved.labels?.every((label, index) => label === this.labels[index])) {
+                    this.current = saved.current ?? 1;
+                    if (!this.isBeforeAfter) Object.assign(this, { rejected: saved.rejected ?? [], picked: saved.picked ?? null, more: saved.more ?? null });
+                }
+            } catch {}
+            this.current = this.picked ?? this.current;
+            if (!this.left.includes(this.current)) this.current = this.left[0] ?? 1;
+            this.publish();
+            settle();
+        }
+
+        publish() {
+            const { labels, current, rejected, picked, more } = this;
+            document.documentElement.setAttribute(`data-option-${this.name}`, current);
+            try {
+                // Plain ASCII, so tools can read it straight from the browser's files
+                const text = JSON.stringify({ labels, current, rejected, picked, more }).replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+                localStorage.setItem(this.storageKey, text);
+            } catch {}
+            this.dispatchEvent(new CustomEvent('skiffle:change', { bubbles: true, detail: { name: this.name, option: current, label: labels[current - 1], picked, more } }));
+            this.render();
+        }
+
+        next() {
+            const left = this.left;
+            this.current = left[(left.indexOf(this.current) + 1) % left.length];
+            this.publish();
+        }
+
+        /** Picks the option showing and hides the toggle, or unpicks it */
+        pick() {
+            const hadFocus = this.hasFocus;
+            this.picked = this.picked === this.current ? null : this.current;
+            this.peeking = false;
+            this.publish();
+            settle();
+            if (hadFocus && this.done) this.passFocus();
+        }
+
+        /** Rules the option showing out. The last one can't be */
+        skip() {
+            const left = this.left;
+            if (left.length < 2) return;
+            const hadFocus = this.hasFocus;
+            const skipped = this.current;
+            this.current = left[(left.indexOf(skipped) + 1) % left.length];
+            this.rejected.push(skipped);
+            if (this.picked === skipped) this.picked = null;
+            this.publish();
+            // × greys out on the last option, which would drop focus
+            if (hadFocus && this.left.length < 2) this.$('.next').focus();
+        }
+
+        /** Shows a picked toggle again, so it can be unpicked, or hides it */
+        showPicked() {
+            const hadFocus = this.hasFocus;
+            this.peeking = !this.peeking;
+            if (this.peeking) driven = this;
+            else { this.current = this.picked; this.publish(); }
+            settle();
+            if (hadFocus && this.done) this.passFocus();
+        }
+
+        /** It hid while it had focus: on to the next toggle, or the last control on the page */
+        passFocus() {
+            const toggle = showing()[0];
+            const controls = [...document.querySelectorAll('a[href], button, input, select, textarea')].filter((control) => !control.disabled && control.getClientRects().length);
+            (toggle?.$('.next') ?? controls.at(-1))?.focus({ preventScroll: true });
+        }
+
+        /** Asks for more options like the one showing, with a comment if there is one */
+        ask() {
+            this.opener = document.activeElement;
+            this.asking = true;
+            this.$('form label').textContent = `More like “${this.labels[this.current - 1]}”`;
+            this.$('#comment').value = this.more?.option === this.current ? this.more.comment : '';
+            this.$('.more').showPopover();
+            this.$('#comment').focus({ preventScroll: true });
+        }
+
+        send() {
+            this.more = { option: this.current, comment: this.$('#comment').value.trim(), at: Date.now() };
+            this.publish();
+            this.stopAsking();
+        }
+
+        stopAsking() {
+            if (!this.asking) return;
+            this.asking = false;
+            this.$('.more').hidePopover();
+            restoreTab(this.opener === this ? this.$('.next') : this.opener);
+        }
+
+        place(slot, isTop) {
+            this.isTop = isTop;
+            this.$('.pill').style.bottom = `${1 + slot * 3.25}rem`;
+            this.$('.more').style.bottom = `${4.25 + slot * 3.25}rem`;
+        }
+
+        render() {
+            const { labels, rejected, left, isBeforeAfter, shortcuts: keys, theme } = this;
+            const several = toggles.size > 1;
+            const prefix = several ? `${this.name} · ` : '';
+            const states = {
+                'is-done': this.done,
+                'is-asked': this.more,
+                'is-before-after': isBeforeAfter,
+                'is-driven': several && driven === this,
+                'is-idle': several && driven !== this,
+                'is-dark': theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches,
+            };
+            for (const [state, on] of Object.entries(states)) this.$('.pill').classList.toggle(state, Boolean(on));
+
+            const label = (name, number, sizer) => {
+                const row = document.createElement('span');
+                row.className = `label${sizer ? ' is-sizer' : ''}`;
+                if (sizer) row.setAttribute('aria-hidden', 'true');
+                row.append(Object.assign(document.createElement('span'), { className: 'label-name', textContent: name }));
+                if (number) row.append(Object.assign(document.createElement('span'), { className: 'label-number', textContent: `(#${number})` }));
+                return row;
+            };
+            const total = labels.length;
+            this.$('.next').replaceChildren(
+                label(`${prefix}${left.indexOf(this.current) + 1}/${left.length} · ${labels[this.current - 1] ?? 'No options'}`, rejected.length && this.current),
+                // Hidden, in the longest form each label can take, so the pill never changes width
+                ...labels.map((text) => label(`${prefix}${total}/${total} · ${text}`, !isBeforeAfter && total, true)),
+            );
+
+            const hint = (action, text) => (keys[action] ? `${text} (${showKey(keys[action])})` : text);
+            this.$('.pick').hidden = this.$('.skip').hidden = isBeforeAfter;
+            this.$('.pick').classList.toggle('is-picked', this.picked === this.current);
+            this.$('.pick').setAttribute('aria-pressed', this.picked === this.current);
+            this.$('.pick').title = hint('pick', 'Pick this one');
+            this.$('.skip').title = hint('skip', 'Skip this one from now on');
+            this.$('.skip').disabled = left.length < 2;
+            this.$('.note span').textContent = this.more ? `Making more like “${labels[this.more.option - 1]}”` : '';
+
+            // Only the top toggle has the ?, as there's no room above the others
+            this.$('.help').hidden = isBeforeAfter || !this.isTop;
+            const rows = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', more: this.more ? 'More like this (asked)' : 'More like this', ...(several && { switch: 'Switch toggle' }), show: 'Show picked toggles' };
+            this.$('.keys').replaceChildren(...Object.entries(rows).filter(([action]) => keys[action]).flatMap(([action, text]) => [
+                Object.assign(document.createElement('kbd'), { textContent: showKey(keys[action]) }),
+                Object.assign(document.createElement('span'), { textContent: text }),
+            ]));
+        }
+    }
+
+    // Vue and React set properties rather than attributes when an element has them
+    for (const attribute of SkiffleToggle.observedAttributes) {
+        const property = attribute.replace(/-(.)/g, (match, letter) => letter.toUpperCase());
+        const { get } = Object.getOwnPropertyDescriptor(SkiffleToggle.prototype, property);
+        const set = function (value) { value == null ? this.removeAttribute(attribute) : this.setAttribute(attribute, value); };
+        Object.defineProperty(SkiffleToggle.prototype, property, { get, set, configurable: true });
+    }
+
+    customElements.define('skiffle-toggle', SkiffleToggle);
+})();

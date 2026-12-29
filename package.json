@@ -1,0 +1,6 @@
+{
+    "name": "skiffle",
+    "private": true,
+    "scripts": { "test": "node test/skiffle.test.cjs" },
+    "devDependencies": { "playwright": "^1.60.0" }
+}
