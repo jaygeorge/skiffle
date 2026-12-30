@@ -234,7 +234,7 @@
             }
             .trim { text-box: trim-both cap alphabetic; }
             .keys {
-                position: absolute; inset: auto auto 0 calc(100% + 6px); display: none; grid-template-columns: max-content max-content; align-items: center;
+                position: absolute; inset: auto auto calc(100% + 8px) -10px; display: none; grid-template-columns: max-content max-content; align-items: center;
                 gap: 8px 12px; padding: 12px 14px; border: 1px solid #8884; border-radius: 14px; background: var(--back);
                 box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap;
             }
