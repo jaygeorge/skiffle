@@ -244,6 +244,7 @@
             .key.is-off { color: color-mix(in srgb, currentColor 60%, transparent); }
             /* No wider than the shortcuts */
             .hint { grid-column: 1 / -1; width: 0; min-width: 100%; margin-top: 4px; line-height: 1.4; white-space: normal; }
+            .help:not(.is-editing) .hint { padding-top: 10px; border-top: 1px solid var(--line); color: color-mix(in srgb, currentColor 76%, transparent); }
             /* Clicking the ? turns the keys into boxes to change, on the right */
             .is-editing .keys { grid-auto-flow: dense; column-gap: 16px; }
             .is-editing .hint { order: -1; margin: 0 0 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
