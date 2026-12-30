@@ -72,6 +72,39 @@ const tests = {
         await page.reload();
         assert.deepEqual([await attribute(), await page.locator('skiffle-toggle .pill').isVisible()], ['3', false]);
     },
+    async 'asking for more shows a note that fits the window, with a fan that never turns back'({ open }) {
+        const { page } = await open('<skiffle-toggle name="card" options="One|A much longer label than there is room for on a phone"></skiffle-toggle>');
+        const note = page.locator('skiffle-toggle .note');
+        assert.equal(await note.isVisible(), false);
+        for (const key of ['d', 'm', 'Enter']) await page.keyboard.press(key);
+        assert.equal(await note.innerText(), 'Making more like “A much longer label than there is room for on a phone”');
+        const back = await page.evaluate(() => {
+            const root = document.querySelector('skiffle-toggle').shadowRoot;
+            const animations = root.getAnimations().filter((animation) => animation.effect.target.closest('.fan'));
+            const angles = () => [...root.querySelectorAll('.fan rect')].map((strip) => {
+                const { a, b } = new DOMMatrix(getComputedStyle(strip).transform);
+                return parseFloat(getComputedStyle(strip.parentNode).rotate) + Math.atan2(b, a) * 180 / Math.PI;
+            });
+            let [before, back] = [null, 0];
+            for (let time = 20; time < 9600; time += 20) {
+                animations.forEach((animation) => { animation.pause(); animation.currentTime = time; });
+                const now = angles();
+                before?.forEach((angle, index) => { back = Math.max(back, -(((now[index] - angle) % 360 + 540) % 360 - 180)); });
+                before = now;
+            }
+            return { back, count: animations.length };
+        });
+        assert.equal(back.count, 6);
+        assert.ok(back.back < 0.01, `${back.back} degrees back`);
+        for (const width of [375, 800]) {
+            await page.setViewportSize({ width, height: 700 });
+            await page.waitForTimeout(600);
+            const box = await note.boundingBox();
+            assert.ok(box.x + box.width <= width, `${width}: ${JSON.stringify(box)}`);
+        }
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await page.evaluate(() => document.querySelector('skiffle-toggle').shadowRoot.getAnimations().length), 0);
+    },
     async 'typing in a field is never a shortcut'({ open }) {
         const { page, attribute } = await open(toggle());
         await page.focus('#field');
