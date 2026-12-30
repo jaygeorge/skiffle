@@ -25,6 +25,13 @@
     const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'];
     const NAMES = { cmd: 'meta', command: 'meta', control: 'ctrl', option: 'alt', esc: 'escape', left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown', return: 'enter' };
     const SYMBOLS = { arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: '↵', plus: '+', comma: ',' };
+    // The Mac's modifiers, drawn for the panel as most fonts squash them
+    const DRAWN = {
+        ctrl: 'M2.5 8.5 7 4l4.5 4.5',
+        alt: 'M1.5 3h3.25l4.5 8h3.25M9 3h3.5',
+        shift: 'M7 1.25 1.5 7h3v5.25h5V7h3z',
+        meta: 'M5 5v4h4V5zM5 5H3.25A1.75 1.75 0 1 1 5 3.25zM9 5V3.25A1.75 1.75 0 1 1 10.75 5zM9 9h1.75A1.75 1.75 0 1 1 9 10.75zM5 9v1.75A1.75 1.75 0 1 1 3.25 9z',
+    };
     const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
     const TEXT_FIELD = 'input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset]), textarea, select, [contenteditable]:not([contenteditable="false"])';
     const CONTROL = 'a[href], button, input, select, textarea, summary, [tabindex]';
@@ -51,10 +58,23 @@
         return [event.ctrlKey && 'ctrl', event.altKey && 'alt', shift && 'shift', event.metaKey && 'meta', key].filter(Boolean).join('+');
     }
 
-    function showKey(key) {
+    function showKey(key, symbols = MAC) {
         const mac = { ctrl: '⌃', alt: '⌥', shift: '⇧', meta: '⌘' };
         const name = (part) => SYMBOLS[part] ?? (part.length === 1 ? part.toUpperCase() : part[0].toUpperCase() + part.slice(1));
-        return key.split('+').map((part) => (MAC && mac[part]) || name(part)).join(MAC ? '' : '+');
+        return key.split('+').map((part) => (symbols && mac[part]) || name(part)).join(symbols ? '' : '+');
+    }
+
+    /** The same for the panel, as elements */
+    function drawKey(key) {
+        const parts = key.split('+');
+        const drawn = parts.filter((part) => MAC && DRAWN[part]).map((part) => {
+            const icon = document.createElement('template');
+            icon.innerHTML = `<svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${DRAWN[part]}"/></svg>`;
+            return icon.content;
+        });
+        const row = Object.assign(document.createElement('span'), { className: 'key-parts' });
+        row.append(...drawn, showKey(drawn.length ? parts.at(-1) : key));
+        return row;
     }
 
     function readKeys(text) {
@@ -220,6 +240,7 @@
             }
             .help:not(.is-shut):is(:hover, :focus-within) .keys, .help.is-editing .keys { display: grid; }
             .key { justify-self: start; min-width: 1.75em; padding: 4px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 10%, transparent); text-align: center; }
+            .key-parts { display: inline-flex; align-items: center; gap: 5px; vertical-align: top; }
             .key.is-off { color: color-mix(in srgb, currentColor 60%, transparent); }
             /* No wider than the shortcuts */
             .hint { grid-column: 1 / -1; width: 0; min-width: 100%; margin-top: 4px; line-height: 1.4; white-space: normal; }
@@ -549,12 +570,12 @@
             this.$('.keys').inert = !this.editing;
             for (const button of this.shadowRoot.querySelectorAll('.key')) {
                 const name = button.dataset.action;
-                const key = keys[name] ? showKey(keys[name]) : 'Off';
+                const key = keys[name];
                 button.hidden = button.nextElementSibling.hidden = name === 'switch' && !several;
-                button.textContent = name === action ? 'Press a key' : key;
-                button.classList.toggle('is-off', !keys[name]);
+                button.replaceChildren(name === action ? 'Press a key' : key ? drawKey(key) : 'Off');
+                button.classList.toggle('is-off', !key);
                 button.classList.toggle('is-recording', name === action);
-                button.setAttribute('aria-label', `${ACTIONS[name]}: ${button.textContent}`);
+                button.setAttribute('aria-label', `${ACTIONS[name]}: ${name === action ? 'press a key' : key ? showKey(key, false) : 'off'}`);
             }
             this.$('.hint').textContent = action ? 'Delete for off, Esc to cancel.' : this.editing ? 'Click a key, then press a new one.' : 'Click ? to edit these.';
             this.$('.reset').hidden = !this.editing;

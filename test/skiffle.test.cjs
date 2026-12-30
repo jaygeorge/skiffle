@@ -99,7 +99,8 @@ const tests = {
         assert.equal((await state()).picked, 2);
         await page.keyboard.press('Alt+x');
         assert.equal(await page.locator('skiffle-toggle .pill').isVisible(), true);
-        assert.deepEqual((await page.locator('skiffle-toggle .key').allTextContents()).slice(0, 3), ['→', '⇧P', 'Off']);
+        const names = await page.locator('skiffle-toggle .key').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label').split(': ')[1]));
+        assert.deepEqual([names, await page.locator('skiffle-toggle .key svg').count()], [['→', 'Shift+P', 'off', '?', 'S', 'Alt+X'], 2]);
     },
     async 'Enter or Space as a shortcut still presses buttons, and bad shortcuts warn'({ open }) {
         const { page, attribute, warnings } = await open(toggle('keys="next=space pick=tab jump=j skip=m"'));
@@ -134,7 +135,8 @@ const tests = {
         await page.keyboard.press('Backspace');
         await key('more').click();
         await page.keyboard.press('Escape');
-        assert.deepEqual((await panel.locator('.key').allTextContents()).slice(0, 4), ['⇧J', 'J', 'Off', 'M']);
+        const names = await panel.locator('.key').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label').split(': ')[1]));
+        assert.deepEqual(names.slice(0, 4), ['Shift+J', 'J', 'off', 'M']);
         await page.keyboard.press('Escape');
         assert.deepEqual([await panel.isVisible(), await focus()], [false, 'field']);
 
