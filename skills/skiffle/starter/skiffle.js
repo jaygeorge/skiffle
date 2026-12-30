@@ -398,6 +398,7 @@
             const hadFocus = this.hasFocus;
             this.picked = this.picked === this.current ? null : this.current;
             this.peeking = false;
+            if (this.done) this.closeKeys();
             this.publish();
             settle();
             if (hadFocus && this.done) this.passFocus();
@@ -422,7 +423,7 @@
             const hadFocus = this.hasFocus;
             this.peeking = !this.peeking;
             if (this.peeking) driven = this;
-            else { this.current = this.picked; this.publish(); }
+            else { this.closeKeys(); this.current = this.picked; this.publish(); }
             settle();
             if (hadFocus && this.done) this.passFocus();
         }
@@ -462,8 +463,9 @@
 
         /** Asks for more options like the one showing, with a comment if there is one */
         ask() {
-            this.closeKeys();
-            this.opener = document.activeElement;
+            toggles.forEach((toggle) => toggle.closeKeys());
+            // It may be inside a toggle, this one or another
+            this.opener = document.activeElement?.shadowRoot?.activeElement ?? document.activeElement;
             this.asking = true;
             this.$('form label').textContent = `More like “${this.labels[this.current - 1]}”`;
             this.$('#comment').value = this.more?.option === this.current ? this.more.comment : '';
@@ -481,7 +483,7 @@
             if (!this.asking) return;
             this.asking = false;
             this.$('.more').hidePopover();
-            restoreTab(this.opener === this ? this.$('.next') : this.opener);
+            restoreTab(this.opener);
         }
 
         place(slot, isTop) {

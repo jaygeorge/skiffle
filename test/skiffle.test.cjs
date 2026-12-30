@@ -158,7 +158,7 @@ const tests = {
         assert.equal(await focus(), 'second');
     },
     async 'shortcuts can be changed with the keyboard alone, and focus is never dropped'({ open }) {
-        const { page, inside, attribute } = await open(toggle());
+        const { page, focus, inside, attribute } = await open(toggle());
         const panel = page.locator('skiffle-toggle .keys');
         await page.focus('#last');
         await page.keyboard.press('Tab');
@@ -183,6 +183,17 @@ const tests = {
         await page.keyboard.press('Tab');
         await page.keyboard.press('Escape');
         assert.deepEqual([await inside(), await panel.isVisible()], ['Keyboard shortcuts', false]);
+        // M and G close it too
+        for (const [press, where] of [['m', 'Keyboard shortcuts'], ['g', undefined]]) {
+            await page.keyboard.press('Enter');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press(press);
+            if (press === 'm') await page.keyboard.press('Escape');
+            assert.deepEqual([await inside(), await page.locator('skiffle-toggle .help-button').getAttribute('aria-expanded')], [where, 'false'], press);
+        }
+        assert.equal(await focus(), 'last');
+        await page.keyboard.press('Shift+G');
+        assert.equal(await panel.isVisible(), false);
     },
     async 'attributes can be set as properties, as Vue and React do'({ open }) {
         const { page, attribute } = await open(toggle());
