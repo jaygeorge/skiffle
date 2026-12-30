@@ -181,7 +181,7 @@ const tests = {
         await page.keyboard.press('Tab');
         await page.keyboard.press('Enter');
         for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
-        assert.equal(await inside(), 'reset');
+        assert.equal(await inside(), 'Reset shortcuts');
         await page.keyboard.press('Enter');
         assert.equal(await inside(), 'Keyboard shortcuts');
         await page.keyboard.press('Tab');

@@ -255,7 +255,8 @@
             .is-editing .key:is(:hover, :focus-visible) { border-color: color-mix(in srgb, currentColor 38%, transparent); }
             .is-editing .key.is-recording { border-color: #2f7cf6; box-shadow: 0 0 0 2px #2f7cf655; animation: wait 1s ease-in-out infinite alternate; }
             @keyframes wait { to { color: color-mix(in srgb, var(--text) 45%, transparent); } }
-            .reset { grid-column: 1 / -1; justify-self: start; text-decoration: underline; text-underline-offset: 3px; }
+            .reset { grid-column: 2; box-sizing: border-box; height: 28px; border-radius: 6px; background: color-mix(in srgb, currentColor 10%, transparent); }
+            .reset:is(:hover, :focus-visible):not(:disabled) { background: color-mix(in srgb, currentColor 20%, transparent); }
             .reset:disabled { cursor: default; opacity: 0.5; }
 
             .more:popover-open {
@@ -296,7 +297,7 @@
                 <div class="keys" id="keys" role="group" aria-label="Keyboard shortcuts">
                     ${Object.entries(ACTIONS).map(([action, text]) => `<button type="button" class="key" data-action="${action}"></button><span>${text}</span>`).join('')}
                     <div class="hint" role="status"></div>
-                    <button type="button" class="reset">Back to the defaults</button>
+                    <button type="button" class="reset" aria-label="Reset shortcuts">Reset</button>
                 </div>
             </div>
             <button type="button" class="mark pick" aria-label="Pick this option"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg></button>
