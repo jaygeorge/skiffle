@@ -220,11 +220,20 @@
             }
             .help:not(.is-shut):is(:hover, :focus-within) .keys, .help.is-editing .keys { display: grid; }
             .key { justify-self: start; min-width: 1.75em; padding: 4px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 10%, transparent); text-align: center; }
-            .key:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 22%, transparent); }
             .key.is-off { color: color-mix(in srgb, currentColor 60%, transparent); }
-            .key.is-recording { background: var(--text); color: var(--back); }
             /* No wider than the shortcuts */
             .hint { grid-column: 1 / -1; width: 0; min-width: 100%; margin-top: 4px; line-height: 1.4; white-space: normal; }
+            /* Clicking the ? turns the keys into boxes to change, on the right */
+            .is-editing .keys { grid-auto-flow: dense; column-gap: 16px; }
+            .is-editing .hint { order: -1; margin: 0 0 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+            .is-editing .key {
+                grid-column: 2; box-sizing: border-box; min-width: 108px; height: 28px; padding: 0 8px; border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+                border-radius: 6px; background: none; text-align: start; cursor: text;
+            }
+            .is-editing .key + span { grid-column: 1; }
+            .is-editing .key:is(:hover, :focus-visible) { border-color: color-mix(in srgb, currentColor 38%, transparent); }
+            .is-editing .key.is-recording { border-color: #2f7cf6; box-shadow: 0 0 0 2px #2f7cf655; animation: wait 1s ease-in-out infinite alternate; }
+            @keyframes wait { to { color: color-mix(in srgb, var(--text) 45%, transparent); } }
             .reset { grid-column: 1 / -1; justify-self: start; text-decoration: underline; text-underline-offset: 3px; }
             .reset:disabled { cursor: default; opacity: 0.5; }
 
@@ -248,7 +257,7 @@
                 background-clip: text; -webkit-text-fill-color: transparent; animation: light 2s linear infinite;
             }
             @keyframes light { to { background-position: -50% 0; } }
-            @media (prefers-reduced-motion: reduce) { .note span { animation: none; } }
+            @media (prefers-reduced-motion: reduce) { .note span, .is-editing .key.is-recording { animation: none; } }
             /* No room beside it on a phone, so above */
             @media (width < 760px) { .note { inset: auto auto calc(100% + 5px) 40px; translate: none; } }
         </style>
@@ -541,12 +550,12 @@
                 const name = button.dataset.action;
                 const key = keys[name] ? showKey(keys[name]) : 'Off';
                 button.hidden = button.nextElementSibling.hidden = name === 'switch' && !several;
-                button.textContent = name === action ? '…' : key;
+                button.textContent = name === action ? 'Press a key' : key;
                 button.classList.toggle('is-off', !keys[name]);
                 button.classList.toggle('is-recording', name === action);
-                button.setAttribute('aria-label', `${ACTIONS[name]}: ${key}`);
+                button.setAttribute('aria-label', `${ACTIONS[name]}: ${button.textContent}`);
             }
-            this.$('.hint').textContent = action ? 'Press a key. Delete for off, Esc to cancel.' : this.editing ? 'Click a key, then press a new one.' : 'Click ? to edit these.';
+            this.$('.hint').textContent = action ? 'Delete for off, Esc to cancel.' : this.editing ? 'Click a key, then press a new one.' : 'Click ? to edit these.';
             this.$('.reset').hidden = !this.editing;
             this.$('.reset').disabled = Object.keys(KEYS).every((name) => keys[name] === KEYS[name]);
         }

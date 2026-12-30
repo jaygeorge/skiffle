@@ -120,7 +120,7 @@ const tests = {
         await help.click();
         const size = await panel.boundingBox();
         await key('next').click();
-        assert.equal(await key('next').textContent(), '…');
+        assert.equal(await key('next').textContent(), 'Press a key');
         assert.deepEqual(await panel.boundingBox(), size);
         await page.keyboard.press('j');
         assert.deepEqual(await panel.boundingBox(), size);
