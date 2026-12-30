@@ -31,7 +31,7 @@ Any change to what's on screen where the result isn't spelled out ("refine the d
 
 ### The user's own shortcuts
 
-The defaults are D next, G pick, Q skip, M more like this, S switch toggle and Shift+G show picked toggles. Before adding a toggle, read `~/.config/skiffle/keys.json`. If it's there, pass what it says as the `keys` attribute on every toggle:
+The defaults are D next, G pick, Q skip, M more like this and S switch toggle. Before adding a toggle, read `~/.config/skiffle/keys.json`. If it's there, pass what it says as the `keys` attribute on every toggle:
 
 ```json
 { "next": "right", "pick": "shift+p", "skip": "none" }
@@ -41,7 +41,7 @@ The defaults are D next, G pick, Q skip, M more like this, S switch toggle and S
 <skiffle-toggle name="card" options="…" keys="next=right pick=shift+p skip=none"></skiffle-toggle>
 ```
 
-When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `more`, `switch` and `show`. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
+When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `more` and `switch`. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
 
 The user can also change them on the page: click the ?, click a key, press another. That's saved in the browser for that site, in `localStorage` under `skiffle-keys`: `{"keys": {"next": "arrowright", "skip": null, …}, "instead": "…", "at": 1767000000000}`. If you can read their open tab, copy newer ones into `keys.json` (`null` is `none`), so they apply in every project.
 
@@ -57,6 +57,8 @@ The toggle can tell you when the user picks, so they don't have to come back and
 
 2. Just before you report the round, run `node scripts/wait.mjs <address> <name> [<name> …]` **in the background**, with every toggle's name. When it ends, it prints what was ticked, skipped or asked for, and you carry on from there without being asked: a tick is a pick (part 5).
 3. If it ends with some toggles still open, finish the ticked ones and wait again on the rest, with the same address. If the round ends another way, such as the user typing a number, stop it.
+
+A ticked toggle doesn't come back on the page. If they ticked the wrong one, put the round back under a new name, with the skips left out.
 
 If you can't run something in the background and be woken when it ends, leave `tell` out and ask the user to tell you when they've picked. Do the same if the page is on another computer, or a content security policy or the browser's permission prompt blocks it.
 

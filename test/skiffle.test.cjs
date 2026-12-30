@@ -10,7 +10,7 @@ const toggle = (attributes = '', name = 'card') => `<skiffle-toggle name="${name
 const tests = {
     async 'every key leaves focus and Tab where they were'({ open }) {
         for (const start of ['body', 'first', 'second', 'box']) {
-            for (const keys of [[], ['d'], ['g'], ['q'], ['m', 'Escape'], ['m', 'Enter'], ['g', 'Shift+G'], ['m', 'x', 'Enter', 'd']]) {
+            for (const keys of [[], ['d'], ['g'], ['q'], ['m', 'Escape'], ['m', 'Enter'], ['m', 'x', 'Enter', 'd']]) {
                 const { page, focus } = await open(toggle());
                 if (start !== 'body') await page.focus(`#${start}`);
                 for (const key of keys) await page.keyboard.press(key);
@@ -54,7 +54,7 @@ const tests = {
         assert.equal((await state()).picked, 3);
         assert.equal(await focus(), 'last');
     },
-    async 'next, skip, pick, show and more do their jobs, and survive a reload'({ open }) {
+    async 'next, skip, pick and more do their jobs, and survive a reload'({ open }) {
         const { page, state, attribute } = await open(toggle());
         await page.keyboard.press('d');
         assert.equal(await attribute(), '2');
@@ -71,9 +71,6 @@ const tests = {
         assert.equal(await page.locator('skiffle-toggle .pill').isVisible(), false);
         await page.reload();
         assert.deepEqual([await attribute(), await page.locator('skiffle-toggle .pill').isVisible()], ['3', false]);
-        await page.keyboard.press('Shift+G');
-        await page.keyboard.press('g');
-        assert.equal((await state()).picked, null);
     },
     async 'typing in a field is never a shortcut'({ open }) {
         const { page, attribute } = await open(toggle());
@@ -83,7 +80,7 @@ const tests = {
         assert.equal(await attribute(), '1');
     },
     async 'your own shortcuts replace the defaults'({ open }) {
-        const { page, state, attribute } = await open(toggle('keys="next=right pick=shift+p skip=none more=? show=alt+x"'));
+        const { page, state, attribute } = await open(toggle('keys="next=right pick=shift+p skip=none more=?"'));
         await page.keyboard.press('d');
         assert.equal(await attribute(), '1');
         await page.keyboard.press('ArrowRight');
@@ -97,10 +94,8 @@ const tests = {
         assert.equal((await state()).picked, null);
         await page.keyboard.press('Shift+P');
         assert.equal((await state()).picked, 2);
-        await page.keyboard.press('Alt+x');
-        assert.equal(await page.locator('skiffle-toggle .pill').isVisible(), true);
         const names = await page.locator('skiffle-toggle .key').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label').split(': ')[1]));
-        assert.deepEqual([names, await page.locator('skiffle-toggle .key svg').count()], [['→', 'Shift+P', 'off', '?', 'S', 'Alt+X'], 2]);
+        assert.deepEqual([names, await page.locator('skiffle-toggle .key svg').count()], [['→', 'Shift+P', 'off', '?', 'S'], 1]);
     },
     async 'Enter or Space as a shortcut still presses buttons, and bad shortcuts warn'({ open }) {
         const { page, attribute, warnings } = await open(toggle('keys="next=space pick=tab jump=j skip=m"'));
@@ -207,7 +202,7 @@ const tests = {
         assert.equal(await panel.isVisible(), false);
         await page.keyboard.press('Tab');
         await page.keyboard.press('Enter');
-        for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
+        for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
         assert.equal(await inside(), 'Reset shortcuts');
         await page.keyboard.press('Enter');
         assert.equal(await inside(), 'Keyboard shortcuts');
@@ -223,8 +218,6 @@ const tests = {
             assert.deepEqual([await inside(), await page.locator('skiffle-toggle .help-button').getAttribute('aria-expanded')], [where, 'false'], press);
         }
         assert.equal(await focus(), 'last');
-        await page.keyboard.press('Shift+G');
-        assert.equal(await panel.isVisible(), false);
     },
     async 'attributes can be set as properties, as Vue and React do'({ open }) {
         const { page, attribute } = await open(toggle());
@@ -243,10 +236,7 @@ const tests = {
         await page.keyboard.press('g');
         await page.keyboard.press('d');
         assert.deepEqual([await attribute('low'), await attribute('high')], ['3', '2']);
-        const low = await page.locator('skiffle-toggle[name=low] .pill').boundingBox();
-        await page.keyboard.press('Shift+G');
-        const high = await page.locator('skiffle-toggle[name=high] .pill').boundingBox();
-        assert.ok(high.y + high.height < low.y);
+        assert.deepEqual([await page.locator('skiffle-toggle[name=low] .pill').isVisible(), await page.locator('skiffle-toggle[name=high] .pill').isVisible()], [true, false]);
     },
     async 'Before and After can only be flipped, and the pill keeps its width'({ open }) {
         const { page, state, attribute } = await open('<skiffle-toggle name="card" options="Before|After"></skiffle-toggle>');

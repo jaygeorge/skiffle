@@ -28,19 +28,6 @@ const tests = {
         await sleep(1000);
         assert.equal(await start(address, 'card').end, 'card: ticked #2 · Two; skipped #1 · One');
     },
-    async 'unpicking in time stops it, and the next pick counts'({ open, address }) {
-        const wait = start(address, 'card');
-        const page = await open('card');
-        await page.keyboard.press('g');
-        await sleep(2000);
-        await page.keyboard.press('Shift+G');
-        await page.keyboard.press('g');
-        await sleep(6000);
-        assert.equal(wait.ended, false);
-        await page.keyboard.press('d');
-        await page.keyboard.press('g');
-        assert.equal(await wait.end, 'card: ticked #2 · Two');
-    },
     async 'with one of two ticked, it gives time for the other'({ open, address }) {
         const wait = start(address, 'low', 'high');
         const page = await open('low', 'high');

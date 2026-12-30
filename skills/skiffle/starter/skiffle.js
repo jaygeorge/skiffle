@@ -20,8 +20,8 @@
 (() => {
     if (customElements.get('skiffle-toggle')) return;
 
-    const KEYS = { next: 'd', pick: 'g', skip: 'q', more: 'm', switch: 's', show: 'shift+g' };
-    const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', more: 'More like this', switch: 'Switch toggle', show: 'Show picked toggles' };
+    const KEYS = { next: 'd', pick: 'g', skip: 'q', more: 'm', switch: 's' };
+    const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', more: 'More like this', switch: 'Switch toggle' };
     const SAVED_KEYS = 'skiffle-keys';
     // Only this computer, whatever the attribute says
     const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/\w+$/;
@@ -176,15 +176,8 @@
 
         const left = showing();
         const active = left.includes(driven) ? driven : left[0];
-        // Every toggle answers "show", as the picked ones are hidden and can't be the outlined one
-        const picked = [...toggles].filter((toggle) => toggle.picked !== null && toggle.shortcuts.show === pressed);
-        if (picked.length) {
-            event.preventDefault();
-            if (!event.repeat) picked.forEach((toggle) => toggle.showPicked());
-            return;
-        }
         if (!active) return;
-        const action = Object.keys(KEYS).find((name) => name !== 'show' && active.shortcuts[name] === pressed);
+        const action = Object.keys(KEYS).find((name) => active.shortcuts[name] === pressed);
         if (!action || active.asking || (action === 'switch' && left.length < 2) || (active.isBeforeAfter && !['next', 'switch'].includes(action))) return;
 
         event.preventDefault();
@@ -228,7 +221,6 @@
             }
             .mark:is(:hover, :focus-visible):not(:disabled) { background: var(--mark-over); color: var(--mark-over-text); }
             .mark:disabled { cursor: default; opacity: 0.4; }
-            .mark.is-picked, .mark.is-picked:is(:hover, :focus-visible) { background: var(--text); color: var(--back); }
 
             .help { position: absolute; inset: auto auto calc(100% + 6px) 9px; }
             .help-button {
@@ -244,6 +236,8 @@
             .help:not(.is-shut):is(:hover, :focus-within) .keys, .help.is-editing .keys { display: grid; }
             .key { justify-self: start; min-width: 1.75em; padding: 4px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 10%, transparent); text-align: center; }
             .key-parts { display: inline-flex; align-items: center; gap: 5px; vertical-align: top; }
+            /* Room for the headings on one line */
+            .key + span { min-width: 153px; }
             .key.is-off { color: color-mix(in srgb, currentColor 60%, transparent); }
             /* No wider than the shortcuts */
             .hint { grid-column: 1 / -1; width: 0; min-width: 100%; margin-top: 4px; line-height: 1.4; white-space: normal; }
@@ -386,11 +380,11 @@
         get isBeforeAfter() { return this.labels.join('|') === 'Before|After'; }
         get left() { return this.labels.map((label, index) => index + 1).filter((option) => !this.rejected.includes(option)); }
         /** Picked, so there's nothing left to choose and it hides */
-        get done() { return this.picked !== null && !this.peeking; }
+        get done() { return this.picked !== null; }
         get hasFocus() { return this.shadowRoot.activeElement !== null; }
 
         reset() {
-            Object.assign(this, { current: 1, rejected: [], picked: null, more: null, peeking: false });
+            Object.assign(this, { current: 1, rejected: [], picked: null, more: null });
         }
 
         load() {
@@ -429,12 +423,11 @@
         async report(delay = 2000) {
             clearTimeout(this.retry);
             const { name, labels, rejected, picked, more } = this;
-            // Once it knows about one, it also needs to know it's been undone
-            if (!ADDRESS.test(this.tell ?? '') || !(picked || more || this.told)) return;
+            if (!ADDRESS.test(this.tell ?? '') || !(picked || more)) return;
             const at = this.reported = Math.max(Date.now(), (this.reported ?? 0) + 1);
             try {
                 const { ok } = await fetch(this.tell, { method: 'POST', body: JSON.stringify({ name, labels, rejected, picked, more, at }) });
-                if (ok) { this.told = true; return; }
+                if (ok) return;
             } catch {}
             // Something newer may have been sent since
             if (at === this.reported && this.isConnected) this.retry = setTimeout(() => this.report(Math.min(delay * 2, 30000)), delay);
@@ -446,15 +439,14 @@
             this.publish();
         }
 
-        /** Picks the option showing and hides the toggle, or unpicks it */
+        /** Picks the option showing and hides the toggle */
         pick() {
-            if (this.picked !== this.current) this.closeKeys();
+            this.closeKeys();
             const hadFocus = this.hasFocus;
-            this.picked = this.picked === this.current ? null : this.current;
-            this.peeking = false;
+            this.picked = this.current;
             this.publish();
             settle();
-            if (hadFocus && this.done) this.passFocus();
+            if (hadFocus) this.passFocus();
         }
 
         /** Rules the option showing out. The last one can't be */
@@ -465,21 +457,9 @@
             const skipped = this.current;
             this.current = left[(left.indexOf(skipped) + 1) % left.length];
             this.rejected.push(skipped);
-            if (this.picked === skipped) this.picked = null;
             this.publish();
             // × greys out on the last option, which would drop focus
             if (hadFocus && this.left.length < 2) this.$('.next').focus();
-        }
-
-        /** Shows a picked toggle again, so it can be unpicked, or hides it */
-        showPicked() {
-            this.closeKeys();
-            const hadFocus = this.hasFocus;
-            this.peeking = !this.peeking;
-            if (this.peeking) driven = this;
-            else { this.current = this.picked; this.publish(); }
-            settle();
-            if (hadFocus && this.done) this.passFocus();
         }
 
         /** It hid while it had focus: on to the next toggle, or the last control on the page */
@@ -583,8 +563,6 @@
 
             const hint = (action, text) => (keys[action] ? `${text} (${showKey(keys[action])})` : text);
             this.$('.pick').hidden = this.$('.skip').hidden = isBeforeAfter;
-            this.$('.pick').classList.toggle('is-picked', this.picked === this.current);
-            this.$('.pick').setAttribute('aria-pressed', this.picked === this.current);
             this.$('.pick').title = hint('pick', 'Pick this one');
             this.$('.skip').title = hint('skip', 'Skip this one from now on');
             this.$('.skip').disabled = left.length < 2;

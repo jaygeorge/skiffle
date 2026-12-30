@@ -5,14 +5,14 @@
  *     node wait.mjs                          prints a new address, for the toggle's tell attribute
  *     node wait.mjs <address> <name> [...]   waits for the toggles with those names, then prints what happened and ends
  *
- * It ends 5 seconds after every toggle is ticked, 20 when only some are, or 5 after M asks for more, so there's time to undo.
+ * It ends a second after every toggle is ticked, or 5 after M asks for more. When only some are ticked, it gives the others 20.
  * The toggle keeps trying until something is listening, so a tick from before this started still arrives.
  * It only listens on this computer, and the address has a random part, so other sites can't send it anything.
  */
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
-const ALL_TICKED = 5000, SOME_TICKED = 20000, ASKED = 5000, LIMIT = 7 * 24 * 3600 * 1000, BIGGEST = 100000;
+const ALL_TICKED = 1000, SOME_TICKED = 20000, ASKED = 5000, LIMIT = 7 * 24 * 3600 * 1000, BIGGEST = 100000;
 const [address, ...names] = process.argv.slice(2);
 
 if (!address) {

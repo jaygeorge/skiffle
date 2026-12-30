@@ -29,9 +29,8 @@ Then ask for something, such as "give me options for the card's shadow".
 | Q   | ×      | Skips the one showing for good                           |
 | M   |        | Asks for more like the one showing, with a comment       |
 | S   |        | Moves the keys to another toggle, when there are several |
-| ⇧G  |        | Shows picked toggles again                               |
 
-Your agent sees your pick and carries on by itself. You get 5 seconds to change your mind: ⇧G brings the toggle back, and G unpicks it.
+Your agent sees your pick and carries on by itself. If you ticked the wrong one, just say so.
 
 This needs Node, and an agent that can wait in the background, as Claude Code can. With any other, tell it once you've picked. The toggle only talks to your own computer.
 
@@ -47,7 +46,7 @@ That's remembered in your browser for the site you're on. To use the same keys i
 { "next": "right", "pick": "shift+p", "skip": "none" }
 ```
 
-The names are `next`, `pick`, `skip`, `more`, `switch` and `show`, and `none` turns one off.
+The names are `next`, `pick`, `skip`, `more` and `switch`, and `none` turns one off.
 
 ## Without an agent
 
