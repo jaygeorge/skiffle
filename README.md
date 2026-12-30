@@ -31,7 +31,9 @@ Then ask for something, such as "give me options for the card's shadow".
 | S   |        | Moves the keys to another toggle, when there are several |
 | ⇧G  |        | Shows picked toggles again                               |
 
-Your agent can't see you press these, so tell it once you've picked.
+Your agent sees your pick and carries on by itself. You get 5 seconds to change your mind: ⇧G brings the toggle back, and G unpicks it.
+
+This needs Node, and an agent that can wait in the background, as Claude Code can. With any other, tell it once you've picked. The toggle only talks to your own computer.
 
 The keys do nothing while you're typing, and they leave the keyboard focus where it was on your page.
 

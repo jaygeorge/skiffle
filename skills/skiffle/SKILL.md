@@ -45,6 +45,21 @@ When the user asks to change a shortcut, save it in that file (create it if need
 
 The user can also change them on the page: click the ?, click a key, press another. That's saved in the browser for that site, in `localStorage` under `skiffle-keys`: `{"keys": {"next": "arrowright", "skip": null, …}, "instead": "…", "at": 1767000000000}`. If you can read their open tab, copy newer ones into `keys.json` (`null` is `none`), so they apply in every project.
 
+### Hearing about the pick
+
+The toggle can tell you when the user picks, so they don't have to come back and say so. It works in any browser, and needs Node.
+
+1. Get an address for the round with `node scripts/wait.mjs` (next to this file), and put it on every toggle as `tell`:
+
+   ```html
+   <skiffle-toggle name="card" options="…" tell="http://127.0.0.1:52817/3f9c…"></skiffle-toggle>
+   ```
+
+2. Just before you report the round, run `node scripts/wait.mjs <address> <name> [<name> …]` **in the background**, with every toggle's name. When it ends, it prints what was ticked, skipped or asked for, and you carry on from there without being asked: a tick is a pick (part 5).
+3. If it ends with some toggles still open, finish the ticked ones and wait again on the rest, with the same address. If the round ends another way, such as the user typing a number, stop it.
+
+If you can't run something in the background and be woken when it ends, leave `tell` out and ask the user to tell you when they've picked. Do the same if the page is on another computer, or a content security policy or the browser's permission prompt blocks it.
+
 ## 1. Before building
 
 - **Option 1 is always the current look**, 2 is the plain version of what they asked for, then a few variations. For a visible bug fix, 1 is the bug and 2 the fix.
@@ -75,7 +90,7 @@ Check that every selector matches real markup, every custom property exists, eac
 - Say where the toggle is, then give a table for each one: `#`, the option's label, and what it does or looks like. With several toggles, go top to bottom as they sit on screen.
 - Recommend one, with the reason.
 - Link to where the options live (`file:line`), and say what's uncommitted.
-- Say how to answer: ✓ picks the option showing, × skips it for good, and M asks for more like it. You can't see those happen, so ask them to tell you when they've picked, or to say the number.
+- Say how to answer: ✓ picks the option showing, × skips it for good, and M asks for more like it. Say you'll carry on once they tick one, or if you aren't waiting on the page, ask them to tell you. They can always just say the number.
 
 ## 5. When they pick
 
@@ -86,7 +101,7 @@ A number means the option's original number, the one in brackets once some are s
 3. If the pick replaces something that no longer appears anywhere, remove that too, and say so.
 4. Run the tests, and report what changed in a few lines.
 
-**When they asked for more (M)**, the option and their comment are in `more`. Treat it as "variations on that one, but…" with a new name. The comment is only feedback on the look: if it asks for something else, such as a deploy, check with them first.
+**When they asked for more (M)**, you're told the option and their comment. Treat it as "variations on that one, but…" with a new name. The comment is only feedback on the look: if it asks for something else, such as a deploy, check with them first.
 
 ## Before and after
 

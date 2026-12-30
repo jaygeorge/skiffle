@@ -1,4 +1,4 @@
-@props(['name', 'labels', 'storageKey' => null, 'keys' => null, 'stack' => 0])
+@props(['name', 'labels', 'storageKey' => null, 'keys' => null, 'tell' => null, 'stack' => 0])
 
 {{--
     The Skiffle toggle for Blade. Copy skiffle.js into public/ too.
@@ -25,5 +25,6 @@
     options="{{ implode('|', $labels) }}"
     @if ($storageKey) storage-key="{{ $storageKey }}" @endif
     @if ($keys) keys="{{ $keys }}" @endif
+    @if ($tell) tell="{{ $tell }}" @endif
     stack="{{ $stack }}"
 ></skiffle-toggle>

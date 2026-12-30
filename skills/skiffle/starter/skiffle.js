@@ -12,6 +12,7 @@
  *     options       the labels, separated by |. Exactly "Before|After" gives a plain switch: nothing to pick, skip or ask for
  *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off.
  *                   Any changed from the ? are saved in localStorage (skiffle-keys), and win until this attribute changes
+ *     tell          the address from scripts/wait.mjs, to tell your agent when something is picked or asked for
  *     storage-key   where the choice is saved in localStorage (skiffle.<name>)
  *     stack         0 for the bottom toggle, 1 for the one above; otherwise they stack in page order
  *     theme         light or dark; otherwise it follows the system
@@ -22,6 +23,8 @@
     const KEYS = { next: 'd', pick: 'g', skip: 'q', more: 'm', switch: 's', show: 'shift+g' };
     const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', more: 'More like this', switch: 'Switch toggle', show: 'Show picked toggles' };
     const SAVED_KEYS = 'skiffle-keys';
+    // Only this computer, whatever the attribute says
+    const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/\w+$/;
     const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'];
     const NAMES = { cmd: 'meta', command: 'meta', control: 'ctrl', option: 'alt', esc: 'escape', left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown', return: 'enter' };
     const SYMBOLS = { arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: '↵', plus: '+', comma: ',' };
@@ -307,7 +310,7 @@
         </div>`;
 
     class SkiffleToggle extends HTMLElement {
-        static observedAttributes = ['name', 'options', 'keys', 'storage-key', 'stack', 'theme'];
+        static observedAttributes = ['name', 'options', 'keys', 'tell', 'storage-key', 'stack', 'theme'];
 
         constructor() {
             super();
@@ -362,6 +365,7 @@
         disconnectedCallback() {
             toggles.delete(this);
             this.closeKeys();
+            clearTimeout(this.retry);
             document.documentElement.removeAttribute(`data-option-${this.name}`);
             settle();
         }
@@ -377,6 +381,7 @@
         get stack() { return Number(this.getAttribute('stack')) || 0; }
         get options() { return this.getAttribute('options') ?? ''; }
         get keys() { return this.getAttribute('keys'); }
+        get tell() { return this.getAttribute('tell'); }
         get theme() { return this.getAttribute('theme'); }
         get isBeforeAfter() { return this.labels.join('|') === 'Before|After'; }
         get left() { return this.labels.map((label, index) => index + 1).filter((option) => !this.rejected.includes(option)); }
@@ -416,7 +421,23 @@
                 localStorage.setItem(this.storageKey, text);
             } catch {}
             this.dispatchEvent(new CustomEvent('skiffle:change', { bubbles: true, detail: { name: this.name, option: current, label: labels[current - 1], picked, more } }));
+            this.report();
             this.render();
+        }
+
+        /** Tells the agent about a pick, or a request for more. It may not be listening yet, so this keeps trying, less and less often */
+        async report(delay = 2000) {
+            clearTimeout(this.retry);
+            const { name, labels, rejected, picked, more } = this;
+            // Once it knows about one, it also needs to know it's been undone
+            if (!ADDRESS.test(this.tell ?? '') || !(picked || more || this.told)) return;
+            const at = this.reported = Math.max(Date.now(), (this.reported ?? 0) + 1);
+            try {
+                const { ok } = await fetch(this.tell, { method: 'POST', body: JSON.stringify({ name, labels, rejected, picked, more, at }) });
+                if (ok) { this.told = true; return; }
+            } catch {}
+            // Something newer may have been sent since
+            if (at === this.reported && this.isConnected) this.retry = setTimeout(() => this.report(Math.min(delay * 2, 30000)), delay);
         }
 
         next() {

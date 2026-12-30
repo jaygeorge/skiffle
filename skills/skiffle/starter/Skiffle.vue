@@ -11,6 +11,8 @@ const props = defineProps({
     storageKey: { type: String, default: undefined },
     /** Your own shortcuts, such as "next=j pick=k" */
     keys: { type: String, default: undefined },
+    /** The address from scripts/wait.mjs, to tell your agent about a pick */
+    tell: { type: String, default: undefined },
     /** 0 for the bottom toggle, 1 for the one above it, and so on */
     stack: { type: Number, default: 0 },
 });
@@ -33,6 +35,7 @@ onBeforeUnmount(() => observer.disconnect());
             :options="labels"
             :storage-key="storageKey"
             :keys="keys"
+            :tell="tell"
             :stack="stack"
             :theme="dark ? 'dark' : 'light'"
             @skiffle:change="model = $event.detail.option - 1"
