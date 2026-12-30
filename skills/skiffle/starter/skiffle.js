@@ -456,7 +456,8 @@
             if (recording?.toggle === this) recording = null;
             // The panel is about to hide, and focus with it
             if (this.shadowRoot.activeElement?.closest('.keys')) this.$('.help-button').focus();
-            this.$('.help').classList.add('is-shut');
+            // Hides the hover list too, but only while the pointer or focus is still there
+            this.$('.help').classList.toggle('is-shut', this.$('.help').matches(':hover, :focus-within'));
             this.render();
         }
 
