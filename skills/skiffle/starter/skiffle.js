@@ -333,7 +333,7 @@
                 event.stopPropagation();
                 if (event.key === 'Escape') { event.preventDefault(); this.stopAsking(); }
             });
-            this.$('.help-button').addEventListener('click', () => (this.editing ? this.closeKeys() : this.openKeys()));
+            this.$('.help-button').addEventListener('click', (event) => (this.editing ? this.closeKeys() : this.openKeys(event.detail > 0)));
             this.$('.keys').addEventListener('click', (event) => {
                 const action = event.target.closest('.key')?.dataset.action;
                 if (action) this.record(action);
@@ -427,10 +427,10 @@
 
         /** Picks the option showing and hides the toggle, or unpicks it */
         pick() {
+            if (this.picked !== this.current) this.closeKeys();
             const hadFocus = this.hasFocus;
             this.picked = this.picked === this.current ? null : this.current;
             this.peeking = false;
-            if (this.done) this.closeKeys();
             this.publish();
             settle();
             if (hadFocus && this.done) this.passFocus();
@@ -452,10 +452,11 @@
 
         /** Shows a picked toggle again, so it can be unpicked, or hides it */
         showPicked() {
+            this.closeKeys();
             const hadFocus = this.hasFocus;
             this.peeking = !this.peeking;
             if (this.peeking) driven = this;
-            else { this.closeKeys(); this.current = this.picked; this.publish(); }
+            else { this.current = this.picked; this.publish(); }
             settle();
             if (hadFocus && this.done) this.passFocus();
         }
@@ -468,7 +469,10 @@
         }
 
         /** Opens the shortcuts, to change them. Hovering the ? only shows them */
-        openKeys() {
+        openKeys(byMouse) {
+            // A click doesn't focus the ?, so do it here for Tab to go on to the shortcuts, and give focus back on closing
+            this.cameFrom = byMouse && !this.hasFocus ? document.activeElement : null;
+            if (byMouse) this.$('.help-button').focus({ preventScroll: true, focusVisible: false });
             this.editing = true;
             this.render();
         }
@@ -479,6 +483,7 @@
             if (recording?.toggle === this) recording = null;
             // The panel is about to hide, and focus with it
             if (this.shadowRoot.activeElement?.closest('.keys')) this.$('.help-button').focus();
+            else if (this.cameFrom && this.hasFocus) restoreTab(this.cameFrom);
             // Hides the hover list too, but only while the pointer or focus is still there
             this.$('.help').classList.toggle('is-shut', this.$('.help').matches(':hover, :focus-within'));
             this.render();

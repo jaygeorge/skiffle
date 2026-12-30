@@ -112,7 +112,7 @@ const tests = {
         assert.equal(await attribute(), '2');
         assert.equal(warnings.filter((text) => /can't be the pick|no "jump"|are both/.test(text)).length >= 3, true, warnings.join('\n'));
     },
-    async 'click ?, click a key and press another to change it, without moving focus'({ open }) {
+    async 'click ?, click a key and press another to change it, and focus goes back afterwards'({ open }) {
         const { page, focus, attribute } = await open(toggle('keys="skip=x"') + toggle('keys="skip=x" stack="1"', 'high'));
         const help = page.locator('skiffle-toggle[name=high] .help-button');
         const key = (action) => page.locator(`skiffle-toggle[name=high] .key[data-action=${action}]`);
@@ -125,7 +125,7 @@ const tests = {
         assert.deepEqual(await panel.boundingBox(), size);
         await page.keyboard.press('j');
         assert.deepEqual(await panel.boundingBox(), size);
-        assert.deepEqual([await key('next').textContent(), await focus(), await page.inputValue('#field')], ['J', 'field', '']);
+        assert.deepEqual([await key('next').textContent(), await page.inputValue('#field')], ['J', '']);
         // Taking another's key swaps them, Delete turns one off, Escape changes nothing and leaves the panel open
         await key('pick').click();
         await page.keyboard.press('Shift+J');
@@ -160,6 +160,33 @@ const tests = {
         assert.equal(await panel.isVisible(), true, 'shows on hover again');
         await page.keyboard.press('Tab');
         assert.equal(await focus(), 'second');
+    },
+    async 'after clicking ?, Tab goes to the shortcuts and Enter edits one'({ open }) {
+        const { page, focus, inside } = await open(toggle());
+        const help = page.locator('skiffle-toggle .help-button');
+        for (const start of ['body', 'field']) {
+            if (start === 'field') await page.focus('#field');
+            await help.click();
+            const order = [];
+            for (let i = 0; i < 3; i++) { await page.keyboard.press('Tab'); order.push((await inside()).split(':')[0]); }
+            assert.deepEqual(order, ['Next option', 'Pick this one', 'Skip this one']);
+            await page.keyboard.press('Enter');
+            assert.equal(await inside(), 'Skip this one: press a key');
+            await page.keyboard.press(start === 'body' ? 'x' : 'z');
+            assert.equal(await inside(), `Skip this one: ${start === 'body' ? 'X' : 'Z'}`);
+            await page.keyboard.press('Escape');
+            assert.equal(await inside(), 'Keyboard shortcuts');
+        }
+        // Closed without using the keyboard in it, focus and Tab go back to the page
+        const closes = { '? again': () => help.click(), Escape: () => page.keyboard.press('Escape'), G: () => page.keyboard.press('g') };
+        for (const [name, close] of Object.entries(closes)) {
+            await page.focus('#second');
+            await help.click();
+            await close();
+            assert.equal(await focus(), 'second', name);
+            await page.keyboard.press('Tab');
+            assert.equal(await focus(), 'field', name);
+        }
     },
     async 'shortcuts can be changed with the keyboard alone, and focus is never dropped'({ open }) {
         const { page, focus, inside, attribute } = await open(toggle());
