@@ -37,7 +37,9 @@ The keys do nothing while you're typing, and they leave the keyboard focus where
 
 ## Your own shortcuts
 
-Tell your agent, for example "use the right arrow for the next option in Skiffle". It saves your keys in `~/.config/skiffle/keys.json`, so they apply in every project:
+Click the ? above the toggle, click a key, then press the one you'd rather use. Delete turns a shortcut off.
+
+That's remembered in your browser for the site you're on. To use the same keys in every project, tell your agent, for example "use the right arrow for the next option in Skiffle", and it saves them in `~/.config/skiffle/keys.json`:
 
 ```json
 { "next": "right", "pick": "shift+p", "skip": "none" }
@@ -59,7 +61,7 @@ The toggle is one file with no dependencies, [`skiffle.js`](skills/skiffle/start
 </style>
 ```
 
-There are versions for Vue, Blade and Antlers beside it. Open `index.html` for a demo.
+There are versions for Vue, Blade and Antlers beside it. To try it, open `test/page.html`.
 
 ## Tests
 

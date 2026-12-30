@@ -43,6 +43,8 @@ The defaults are D next, G pick, Q skip, M more like this, S switch toggle and S
 
 When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `more`, `switch` and `show`. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
 
+The user can also change them on the page: click the ?, click a key, press another. That's saved in the browser for that site, in `localStorage` under `skiffle-keys`: `{"keys": {"next": "arrowright", "skip": null, …}, "instead": "…", "at": 1767000000000}`. If you can read their open tab, copy newer ones into `keys.json` (`null` is `none`), so they apply in every project.
+
 ## 1. Before building
 
 - **Option 1 is always the current look**, 2 is the plain version of what they asked for, then a few variations. For a visible bug fix, 1 is the bug and 2 the fix.

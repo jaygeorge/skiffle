@@ -10,7 +10,8 @@
  * Attributes
  *     name          what the toggle is for; with several on a page it starts each label
  *     options       the labels, separated by |. Exactly "Before|After" gives a plain switch: nothing to pick, skip or ask for
- *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off
+ *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off.
+ *                   Any changed from the ? are saved in localStorage (skiffle-keys), and win until this attribute changes
  *     storage-key   where the choice is saved in localStorage (skiffle.<name>)
  *     stack         0 for the bottom toggle, 1 for the one above; otherwise they stack in page order
  *     theme         light or dark; otherwise it follows the system
@@ -19,15 +20,18 @@
     if (customElements.get('skiffle-toggle')) return;
 
     const KEYS = { next: 'd', pick: 'g', skip: 'q', more: 'm', switch: 's', show: 'shift+g' };
+    const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', more: 'More like this', switch: 'Switch toggle', show: 'Show picked toggles' };
+    const SAVED_KEYS = 'skiffle-keys';
     const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'];
     const NAMES = { cmd: 'meta', command: 'meta', control: 'ctrl', option: 'alt', esc: 'escape', left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown', return: 'enter' };
-    const SYMBOLS = { arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: '↵', space: 'Space' };
+    const SYMBOLS = { arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: '↵', plus: '+', comma: ',' };
     const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
     const TEXT_FIELD = 'input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset]), textarea, select, [contenteditable]:not([contenteditable="false"])';
     const CONTROL = 'a[href], button, input, select, textarea, summary, [tabindex]';
 
     const toggles = new Set();
     let driven = null; // The toggle the keys act on, when there are several
+    let recording = null; // The shortcut being changed, as { toggle, action }
     let lastPressed = null; // Where on the page was last clicked, which is where Tab carries on from
 
     /** "Shift+G" and "g+shift" both become "shift+g" */
@@ -43,6 +47,7 @@
         if (event.altKey && /^(Key|Digit)/.test(event.code)) key = event.code.replace(/^(Key|Digit)/, '').toLowerCase();
         // ? and ! already need Shift, so it isn't part of their name
         const shift = event.shiftKey && !(key.length === 1 && key === key.toUpperCase());
+        key = { '+': 'plus', ',': 'comma' }[key] ?? key;
         return [event.ctrlKey && 'ctrl', event.altKey && 'alt', shift && 'shift', event.metaKey && 'meta', key].filter(Boolean).join('+');
     }
 
@@ -65,6 +70,40 @@
             if (other) console.warn(`Skiffle: ${action} and ${other} are both ${showKey(key)}, so only the first of them works.`);
         }
         return keys;
+    }
+
+    /** The attribute's shortcuts, or what they were changed to from the ?, unless the attribute has changed since */
+    function currentKeys(attribute) {
+        try {
+            const saved = JSON.parse(localStorage.getItem(SAVED_KEYS));
+            if (saved && saved.instead === (attribute ?? '')) return { ...KEYS, ...saved.keys };
+        } catch {}
+        return readKeys(attribute);
+    }
+
+    /** Changes them for every toggle on this site */
+    function saveKeys(keys, attribute) {
+        try { localStorage.setItem(SAVED_KEYS, JSON.stringify({ keys, instead: attribute ?? '', at: Date.now() })); } catch {}
+        toggles.forEach((toggle) => { toggle.shortcuts = { ...keys }; toggle.render(); });
+    }
+
+    /** Takes the next key press for the shortcut being changed. It listens on the page, so focus can stay where it is */
+    function record(event) {
+        const { toggle, action } = recording;
+        const key = pressedKey(event);
+        // Tab moves on as usual
+        if (/^(shift\+)?tab$/.test(key)) return toggle.stopRecording();
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Dead', 'Process', 'Unidentified'].includes(event.key)) return;
+        if (key === 'escape') return toggle.stopRecording();
+        const chosen = key === 'backspace' || key === 'delete' ? null : key;
+        const keys = { ...toggle.shortcuts, [action]: chosen };
+        // Already used, so the two swap
+        const other = chosen && Object.keys(KEYS).find((name) => name !== action && toggle.shortcuts[name] === chosen);
+        if (other) keys[other] = toggle.shortcuts[action];
+        recording = null;
+        saveKeys(keys, toggle.keys);
     }
 
     const showing = () => [...toggles].filter((toggle) => !toggle.done).sort((a, b) => a.stack - b.stack);
@@ -90,7 +129,18 @@
     }
 
     window.addEventListener('pointerdown', (event) => {
-        if (!event.target.closest?.('skiffle-toggle')) lastPressed = event.target;
+        if (event.target.closest?.('skiffle-toggle')) return;
+        lastPressed = event.target;
+        toggles.forEach((toggle) => toggle.closeKeys());
+    }, true);
+
+    window.addEventListener('keydown', (event) => {
+        if (recording) return record(event);
+        const open = event.key === 'Escape' && [...toggles].find((toggle) => toggle.editing);
+        if (!open) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        open.closeKeys();
     }, true);
 
     window.addEventListener('keydown', (event) => {
@@ -158,18 +208,25 @@
             .mark.is-picked, .mark.is-picked:is(:hover, :focus-visible) { background: var(--text); color: var(--back); }
 
             .help { position: absolute; inset: auto auto calc(100% + 6px) 9px; }
-            .help button {
+            .help-button {
                 display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 1px solid var(--line);
-                border-radius: 999px; background: var(--back); font-size: 12px; line-height: 1; cursor: help;
+                border-radius: 999px; background: var(--back); font-size: 12px; line-height: 1;
             }
             .trim { text-box: trim-both cap alphabetic; }
             .keys {
-                position: absolute; inset: auto auto 0 calc(100% + 6px); display: none; grid-template-columns: auto auto; align-items: center;
+                position: absolute; inset: auto auto 0 calc(100% + 6px); display: none; grid-template-columns: max-content max-content; align-items: center;
                 gap: 8px 12px; padding: 12px 14px; border: 1px solid #8884; border-radius: 14px; background: var(--back);
-                box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap; pointer-events: none;
+                box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap;
             }
-            .help:is(:hover, :focus-within) .keys { display: grid; }
-            kbd { justify-self: start; padding: 4px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 10%, transparent); font: inherit; }
+            .help:not(.is-shut):is(:hover, :focus-within) .keys, .help.is-editing .keys { display: grid; }
+            .key { justify-self: start; min-width: 1.75em; padding: 4px 6px; border-radius: 5px; background: color-mix(in srgb, currentColor 10%, transparent); text-align: center; }
+            .key:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 22%, transparent); }
+            .key.is-off { color: color-mix(in srgb, currentColor 60%, transparent); }
+            .key.is-recording { background: var(--text); color: var(--back); }
+            /* No wider than the shortcuts */
+            .hint { grid-column: 1 / -1; width: 0; min-width: 100%; margin-top: 4px; line-height: 1.4; white-space: normal; }
+            .reset { grid-column: 1 / -1; justify-self: start; text-decoration: underline; text-underline-offset: 3px; }
+            .reset:disabled { cursor: default; opacity: 0.5; }
 
             .more:popover-open {
                 position: fixed; inset: auto auto auto 1rem; box-sizing: border-box; width: 22rem; max-width: calc(100vw - 2rem); margin: 0; padding: 14px;
@@ -205,8 +262,12 @@
             </div>
             <div class="note" role="status"><span></span></div>
             <div class="help">
-                <button type="button" aria-label="Keyboard shortcuts" aria-describedby="keys"><span class="trim">?</span></button>
-                <div class="keys" id="keys" role="tooltip"></div>
+                <button type="button" class="help-button" aria-label="Keyboard shortcuts" aria-controls="keys"><span class="trim">?</span></button>
+                <div class="keys" id="keys" role="group" aria-label="Keyboard shortcuts">
+                    ${Object.entries(ACTIONS).map(([action, text]) => `<button type="button" class="key" data-action="${action}"></button><span>${text}</span>`).join('')}
+                    <div class="hint" role="status"></div>
+                    <button type="button" class="reset">Back to the defaults</button>
+                </div>
             </div>
             <button type="button" class="mark pick" aria-label="Pick this option"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5 5.5 10.5 11.5 3.5"/></svg></button>
             <button type="button" class="next"></button>
@@ -222,6 +283,7 @@
             this.$ = (selector) => this.shadowRoot.querySelector(selector);
             this.shortcuts = KEYS;
             this.labels = [];
+            this.editing = false;
             this.reset();
 
             const pill = this.$('.pill');
@@ -239,6 +301,23 @@
                 event.stopPropagation();
                 if (event.key === 'Escape') { event.preventDefault(); this.stopAsking(); }
             });
+            this.$('.help-button').addEventListener('click', () => (this.editing ? this.closeKeys() : this.openKeys()));
+            this.$('.keys').addEventListener('click', (event) => {
+                const action = event.target.closest('.key')?.dataset.action;
+                if (action) this.record(action);
+            });
+            this.$('.reset').addEventListener('click', () => {
+                if (this.hasFocus) this.$('.help-button').focus();
+                recording = null;
+                saveKeys(KEYS, this.keys);
+            });
+            // Tabbing out of the panel closes it, and once closed it can show on hover again after the pointer or focus has left
+            this.$('.help').addEventListener('focusout', (event) => {
+                if (this.$('.help').contains(event.relatedTarget)) return;
+                if (event.relatedTarget) this.closeKeys();
+                this.$('.help').classList.remove('is-shut');
+            });
+            this.$('.help').addEventListener('pointerleave', () => this.$('.help').classList.remove('is-shut'));
             this.$('form').addEventListener('submit', (event) => { event.preventDefault(); this.send(); });
             matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.isConnected && this.render());
         }
@@ -250,6 +329,7 @@
 
         disconnectedCallback() {
             toggles.delete(this);
+            this.closeKeys();
             document.documentElement.removeAttribute(`data-option-${this.name}`);
             settle();
         }
@@ -278,7 +358,7 @@
 
         load() {
             this.stopAsking();
-            this.shortcuts = readKeys(this.keys);
+            this.shortcuts = currentKeys(this.keys);
             this.labels = this.options.split('|').map((label) => label.trim()).filter(Boolean);
             this.reset();
             try {
@@ -354,8 +434,35 @@
             (toggle?.$('.next') ?? controls.at(-1))?.focus({ preventScroll: true });
         }
 
+        /** Opens the shortcuts, to change them. Hovering the ? only shows them */
+        openKeys() {
+            this.editing = true;
+            this.render();
+        }
+
+        closeKeys() {
+            if (!this.editing) return;
+            this.editing = false;
+            if (recording?.toggle === this) recording = null;
+            // The panel is about to hide, and focus with it
+            if (this.shadowRoot.activeElement?.closest('.keys')) this.$('.help-button').focus();
+            this.$('.help').classList.add('is-shut');
+            this.render();
+        }
+
+        record(action) {
+            recording = { toggle: this, action };
+            this.render();
+        }
+
+        stopRecording() {
+            recording = null;
+            this.render();
+        }
+
         /** Asks for more options like the one showing, with a comment if there is one */
         ask() {
+            this.closeKeys();
             this.opener = document.activeElement;
             this.asking = true;
             this.$('form label').textContent = `More like “${this.labels[this.current - 1]}”`;
@@ -378,6 +485,7 @@
         }
 
         place(slot, isTop) {
+            if (!isTop) this.closeKeys();
             this.isTop = isTop;
             this.$('.pill').style.bottom = `${1 + slot * 3.25}rem`;
             this.$('.more').style.bottom = `${4.25 + slot * 3.25}rem`;
@@ -423,11 +531,22 @@
 
             // Only the top toggle has the ?, as there's no room above the others
             this.$('.help').hidden = isBeforeAfter || !this.isTop;
-            const rows = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', more: this.more ? 'More like this (asked)' : 'More like this', ...(several && { switch: 'Switch toggle' }), show: 'Show picked toggles' };
-            this.$('.keys').replaceChildren(...Object.entries(rows).filter(([action]) => keys[action]).flatMap(([action, text]) => [
-                Object.assign(document.createElement('kbd'), { textContent: showKey(keys[action]) }),
-                Object.assign(document.createElement('span'), { textContent: text }),
-            ]));
+            const action = recording?.toggle === this ? recording.action : null;
+            this.$('.help').classList.toggle('is-editing', this.editing);
+            this.$('.help-button').setAttribute('aria-expanded', this.editing);
+            this.$('.keys').inert = !this.editing;
+            for (const button of this.shadowRoot.querySelectorAll('.key')) {
+                const name = button.dataset.action;
+                const key = keys[name] ? showKey(keys[name]) : 'Off';
+                button.hidden = button.nextElementSibling.hidden = name === 'switch' && !several;
+                button.textContent = name === action ? '…' : key;
+                button.classList.toggle('is-off', !keys[name]);
+                button.classList.toggle('is-recording', name === action);
+                button.setAttribute('aria-label', `${ACTIONS[name]}: ${key}`);
+            }
+            this.$('.hint').textContent = action ? 'Press a key. Delete for off, Esc to cancel.' : this.editing ? 'Click a key, then press a new one.' : 'Click ? to edit these.';
+            this.$('.reset').hidden = !this.editing;
+            this.$('.reset').disabled = Object.keys(KEYS).every((name) => keys[name] === KEYS[name]);
         }
     }
 

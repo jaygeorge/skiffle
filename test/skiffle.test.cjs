@@ -99,9 +99,7 @@ const tests = {
         assert.equal((await state()).picked, 2);
         await page.keyboard.press('Alt+x');
         assert.equal(await page.locator('skiffle-toggle .pill').isVisible(), true);
-        const hints = await page.locator('skiffle-toggle kbd').allTextContents();
-        assert.equal(hints.length, 4);
-        assert.equal(hints[0], '→');
+        assert.deepEqual((await page.locator('skiffle-toggle .key').allTextContents()).slice(0, 3), ['→', '⇧P', 'Off']);
     },
     async 'Enter or Space as a shortcut still presses buttons, and bad shortcuts warn'({ open }) {
         const { page, attribute, warnings } = await open(toggle('keys="next=space pick=tab jump=j skip=m"'));
@@ -112,6 +110,79 @@ const tests = {
         await page.keyboard.press('Space');
         assert.equal(await attribute(), '2');
         assert.equal(warnings.filter((text) => /can't be the pick|no "jump"|are both/.test(text)).length >= 3, true, warnings.join('\n'));
+    },
+    async 'click ?, click a key and press another to change it, without moving focus'({ open }) {
+        const { page, focus, attribute } = await open(toggle('keys="skip=x"') + toggle('keys="skip=x" stack="1"', 'high'));
+        const help = page.locator('skiffle-toggle[name=high] .help-button');
+        const key = (action) => page.locator(`skiffle-toggle[name=high] .key[data-action=${action}]`);
+        const panel = page.locator('skiffle-toggle[name=high] .keys');
+        await page.focus('#field');
+        await help.click();
+        const size = await panel.boundingBox();
+        await key('next').click();
+        assert.equal(await key('next').textContent(), '…');
+        assert.deepEqual(await panel.boundingBox(), size);
+        await page.keyboard.press('j');
+        assert.deepEqual(await panel.boundingBox(), size);
+        assert.deepEqual([await key('next').textContent(), await focus(), await page.inputValue('#field')], ['J', 'field', '']);
+        // Taking another's key swaps them, Delete turns one off, Escape changes nothing and leaves the panel open
+        await key('pick').click();
+        await page.keyboard.press('Shift+J');
+        await key('next').click();
+        await page.keyboard.press('Shift+J');
+        await key('skip').click();
+        await page.keyboard.press('Backspace');
+        await key('more').click();
+        await page.keyboard.press('Escape');
+        assert.deepEqual((await panel.locator('.key').allTextContents()).slice(0, 4), ['⇧J', 'J', 'Off', 'M']);
+        await page.keyboard.press('Escape');
+        assert.deepEqual([await panel.isVisible(), await focus()], [false, 'field']);
+
+        // They work on both toggles, and after a reload
+        await page.reload();
+        await page.keyboard.press('d');
+        await page.keyboard.press('Shift+J');
+        await page.keyboard.press('s');
+        await page.keyboard.press('Shift+J');
+        assert.deepEqual([await attribute('card'), await attribute('high')], ['2', '2']);
+        // Shortcuts from the attribute win again once it changes
+        await page.evaluate(() => document.querySelectorAll('skiffle-toggle').forEach((element) => { element.keys = 'next=n'; }));
+        await page.keyboard.press('n');
+        assert.equal(await attribute('high'), '3');
+        await help.click();
+        await panel.locator('.reset').click();
+        assert.deepEqual([await key('next').textContent(), await panel.locator('.reset').isDisabled()], ['D', true]);
+        await page.click('#text');
+        assert.equal(await panel.isVisible(), false);
+        await page.keyboard.press('Tab');
+        assert.equal(await focus(), 'second');
+    },
+    async 'shortcuts can be changed with the keyboard alone, and focus is never dropped'({ open }) {
+        const { page, inside, attribute } = await open(toggle());
+        const panel = page.locator('skiffle-toggle .keys');
+        await page.focus('#last');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Tab');
+        for (const press of ['Enter', '+', 'Space', ',', 'Enter', 'Space']) await page.keyboard.press(press);
+        assert.equal(await inside(), 'Next option: Space');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('+');
+        assert.equal(await inside(), 'Next option: +');
+        await page.keyboard.press('+');
+        assert.equal(await attribute(), '2');
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Shift+Tab');
+        assert.equal(await panel.isVisible(), false);
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
+        assert.equal(await inside(), 'reset');
+        await page.keyboard.press('Enter');
+        assert.equal(await inside(), 'Keyboard shortcuts');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Escape');
+        assert.deepEqual([await inside(), await panel.isVisible()], ['Keyboard shortcuts', false]);
     },
     async 'attributes can be set as properties, as Vue and React do'({ open }) {
         const { page, attribute } = await open(toggle());
