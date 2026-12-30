@@ -154,6 +154,8 @@ const tests = {
         assert.deepEqual([await key('next').textContent(), await panel.locator('.reset').isDisabled()], ['D', true]);
         await page.click('#text');
         assert.equal(await panel.isVisible(), false);
+        await help.hover();
+        assert.equal(await panel.isVisible(), true, 'shows on hover again');
         await page.keyboard.press('Tab');
         assert.equal(await focus(), 'second');
     },
