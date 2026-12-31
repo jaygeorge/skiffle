@@ -226,6 +226,10 @@ const tests = {
         await page.keyboard.type('dgqm');
         assert.equal(await page.inputValue('#field'), 'dgqm');
         assert.equal(await attribute(), '1');
+        // A slider isn't typed in
+        await page.evaluate(() => { document.querySelector('#field').type = 'range'; });
+        await page.keyboard.press('d');
+        assert.equal(await attribute(), '2');
     },
     async 'your own shortcuts replace the defaults'({ open }) {
         const { page, state, attribute } = await open(toggle('keys="next=right pick=shift+p skip=none more=?"'));

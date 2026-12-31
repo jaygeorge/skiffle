@@ -42,7 +42,7 @@
         meta: 'M5 5v4h4V5zM5 5H3.25A1.75 1.75 0 1 1 5 3.25zM9 5V3.25A1.75 1.75 0 1 1 10.75 5zM9 9h1.75A1.75 1.75 0 1 1 9 10.75zM5 9v1.75A1.75 1.75 0 1 1 3.25 9z',
     };
     const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
-    const TEXT_FIELD = 'input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset]), textarea, select, [contenteditable]:not([contenteditable="false"])';
+    const TEXT_FIELD = 'input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit], [type=reset]), textarea, select, [contenteditable]:not([contenteditable="false"])';
     const CONTROL = 'a[href], button, input, select, textarea, summary, [tabindex]';
 
     const toggles = new Set();
