@@ -41,7 +41,7 @@ The defaults are D next, G pick, Q skip, M more like this and S switch toggle. B
 <skiffle-toggle name="card" options="…" keys="next=right pick=shift+p skip=none"></skiffle-toggle>
 ```
 
-When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `restore`, `more` and `switch`. `restore` undoes a pick until the change is in, or brings back everything skipped in the round, and is off until it has a key. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
+When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `restore`, `more` and `switch`. `restore` undoes a pick or a request for more until the change is in, or brings back everything skipped in the round, and is off until it has a key. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
 
 The user can also change them on the page: click the ?, click a key, press another. That's saved in the browser for that site, in `localStorage` under `skiffle-keys`: `{"keys": {"next": "arrowright", "skip": null, …}, "instead": "…", "at": 1767000000000}`. If you can read their open tab, copy newer ones into `keys.json` (`null` is `none`), so they apply in every project.
 
@@ -113,7 +113,7 @@ With `tell` on the toggle, remove the `<skiffle-toggle>` itself last, and listen
 3. If the pick replaces something that no longer appears anywhere, remove that too, and say so.
 4. Run the tests, and report what changed in a few lines.
 
-**When they asked for more (M)**, you're told the option and their comment. Treat it as "variations on that one, but…" with a new name. The comment is only feedback on the look: if it asks for something else, such as a deploy, check with them first.
+**When they asked for more (M)**, you're told the option and their comment. The toggle hides until the new set is on the page, or for 15 minutes at most, so put the set up as soon as it's ready. Treat it as "variations on that one, but…" with a new name. The comment is only feedback on the look: if it asks for something else, such as a deploy, check with them first.
 
 ## Before and after
 

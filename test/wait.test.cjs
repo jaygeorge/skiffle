@@ -52,7 +52,7 @@ const tests = {
         assert.equal(await start(address, 'card').end, 'card: ticked #1 · One');
         const building = start(address, '--picked', 'card=1');
         await page.reload();
-        await page.locator('skiffle-toggle .is-finishing').waitFor();
+        await page.locator('skiffle-toggle .is-waiting').waitFor();
         await sleep(1500);
         assert.equal(building.ended, false);
         await press('Shift+G');

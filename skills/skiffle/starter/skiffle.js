@@ -11,7 +11,7 @@
  *     name          what the toggle is for; with several on a page it starts each label
  *     options       the labels, separated by |. Exactly "Before|After" gives a plain switch: nothing to pick, skip or ask for
  *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off.
- *                   "restore=shift+g" adds one that undoes a pick until the change is in, or brings back everything skipped
+ *                   "restore=shift+g" adds one that undoes a pick or a request for more until the change is in, or brings back everything skipped
  *                   Any changed from the ? are saved in localStorage (skiffle-keys), and win until this attribute changes
  *     tell          the address from scripts/wait.mjs, to tell your agent when something is picked or asked for. The page then loads
  *                   itself again once the agent has replaced the toggle or taken it out
@@ -29,7 +29,7 @@
     // Only this computer, whatever the attribute says
     const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/\w+$/;
     const SAVED_FOCUS = 'skiffle-focus';
-    // How long to wait for the agent to change the page
+    // How long to wait for the agent to change the page. After M, the options come back if it hasn't
     const WATCH_FOR = 15 * 60 * 1000;
     const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'];
     const NAMES = { cmd: 'meta', command: 'meta', control: 'ctrl', option: 'alt', esc: 'escape', left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown', return: 'enter' };
@@ -47,7 +47,7 @@
 
     const toggles = new Set();
     let driven = null; // The toggle the keys act on, when there are several
-    let lastPicked = null; // The toggle last picked on, unless something has been skipped since
+    let lastAnswered = null; // The toggle last picked on or asked for more with, unless something has been skipped since
     let recording = null; // The shortcut being changed, as { toggle, action }
     let lastTyped = null; // The field on the page last typed in
     let lastPressed = null; // Where on the page was last clicked, which is where Tab carries on from
@@ -137,7 +137,7 @@
         saveKeys(keys, toggle.keys);
     }
 
-    const showing = () => [...toggles].filter((toggle) => !toggle.done).sort((a, b) => a.stack - b.stack);
+    const showing = () => [...toggles].filter((toggle) => !toggle.away).sort((a, b) => a.stack - b.stack);
 
     /** Closes the gaps when a toggle hides or shows, and makes sure one of them has the keys */
     function settle() {
@@ -145,14 +145,14 @@
         if (left.length && !left.includes(driven)) driven = left[0];
         left.forEach((toggle, slot) => toggle.place(slot, slot === left.length - 1));
         // Above the rest, clear of the ?
-        [...toggles].filter((toggle) => toggle.finishing).forEach((toggle, index) => toggle.place(left.length + index + (left.length ? 0.65 : 0), false));
+        [...toggles].filter((toggle) => toggle.waiting).forEach((toggle, index) => toggle.place(left.length + index + (left.length ? 0.65 : 0), false));
         toggles.forEach((toggle) => toggle.render());
     }
 
-    /** The toggle whose pick the restore key would undo. Skips made since, or on the outlined toggle, come back first */
+    /** The toggle whose pick, or request for more, the restore key would undo. Skips made since, or on the outlined toggle, come back first */
     function undoable(active) {
-        if (lastPicked?.isConnected && lastPicked.done) return lastPicked;
-        return active?.rejected.length ? null : [...toggles].findLast((toggle) => toggle.done);
+        if (lastAnswered?.isConnected && lastAnswered.away) return lastAnswered;
+        return active?.rejected.length ? null : [...toggles].findLast((toggle) => toggle.away);
     }
 
     /** Leaves Tab where it was on the page. Closing the form or clicking the toggle would otherwise make it carry on from the toggle */
@@ -209,10 +209,10 @@
 
         const left = showing();
         const active = left.includes(driven) ? driven : left[0];
-        const picked = undoable(active);
-        if (picked?.shortcuts.restore === pressed && !event.repeat) {
+        const answered = undoable(active);
+        if (answered?.shortcuts.restore === pressed && !event.repeat) {
             event.preventDefault();
-            return picked.unpick();
+            return answered.undo();
         }
         if (!active) return;
         const action = Object.keys(KEYS).find((name) => active.shortcuts[name] === pressed);
@@ -244,11 +244,10 @@
                 font: 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: normal; text-align: start; text-transform: none;
             }
             .pill.is-dark { --line: #444; --back: #2a2a2a; --text: #eee; --mark: #3a3a3a; --mark-text: #bbb; --mark-over: #4a4a4a; --mark-over-text: #fff; }
-            .pill.is-done:not(.is-finishing) { display: none; }
-            /* Picked, with only the note left until the agent is done */
-            .pill.is-finishing { min-height: 44px; padding: 0; border-color: transparent; background: none; box-shadow: none; }
-            .is-finishing > :not(.note) { display: none; }
-            .pill.is-finishing .note { position: static; translate: none; max-width: 100%; }
+            .pill.is-done:not(.is-waiting) { display: none; }
+            /* Picked or asked for more, with only the note left until the agent is done */
+            .pill.is-waiting { min-height: 44px; padding: 0; border-color: transparent; background: none; box-shadow: none; }
+            .is-waiting > :not(.note) { display: none; }
             .pill.is-before-after { padding-inline: 14px; }
             /* With several toggles, the outlined one gets the keys */
             .pill.is-driven { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
@@ -319,15 +318,15 @@
             form button { display: grid; place-items: center; background: color-mix(in srgb, currentColor 12%, transparent); }
             form button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 22%, transparent); }
 
-            /* Beside the pill once more have been asked for, or in its place after a pick */
-            .note { position: absolute; inset: 50% auto auto calc(100% + 8px); translate: 0 -50%; pointer-events: none; }
-            .pill:not(.is-asked, .is-finishing) .fan { display: none; }
-            :is(.is-asked, .is-finishing) .note {
+            /* In the pill's place. Until then it's empty, but still there for screen readers */
+            .note { position: absolute; pointer-events: none; }
+            .pill:not(.is-waiting) .fan { display: none; }
+            .is-waiting .note {
                 --light: #7a2bd0, #ee3f7c, #ff8a4a;
-                display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 31px; max-width: calc(100vw - 100% - 2rem - 8px); padding: 0 12px 0 6px;
+                position: static; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 31px; max-width: 100%; padding: 0 12px 0 6px;
                 border-radius: 999px; background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap; animation: arrive 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
             }
-            :is(.is-asked, .is-finishing).is-dark .note { --light: #b98af0, #ff6f9e, #ffa24a; }
+            .is-waiting.is-dark .note { --light: #b98af0, #ff6f9e, #ffa24a; }
             /* The padding keeps the tails of g and y, which the trim would cut off */
             .note span {
                 margin-block: -0.4em; padding-block: 0.4em; overflow: hidden; text-overflow: ellipsis; text-box: trim-both cap alphabetic;
@@ -342,8 +341,6 @@
             /* Opens, then the strips behind catch up with the first, so none of them ever turns back */
             @keyframes fan { 0% { transform: rotate(0deg); } 42%, 55% { transform: rotate(var(--turn)); } 100% { transform: rotate(360deg); } }
             @media (prefers-reduced-motion: reduce) { .note, .note *, .is-editing .key.is-recording { animation: none !important; } }
-            /* No room beside it on a phone, so above, next to the ? */
-            @media (width < 760px) { .is-asked .note { inset: auto auto calc(100% + 5px) 42px; translate: none; max-width: calc(100vw - 2rem - 42px); } }
         </style>
         <div class="pill" part="pill">
             <div class="more" popover="manual">
@@ -425,6 +422,7 @@
             this.closeKeys();
             clearTimeout(this.retry);
             clearTimeout(this.watching);
+            clearTimeout(this.expiry);
             document.documentElement.removeAttribute(`data-option-${this.name}`);
             settle();
         }
@@ -444,8 +442,13 @@
         get theme() { return this.getAttribute('theme'); }
         get isBeforeAfter() { return this.labels.join('|') === 'Before|After'; }
         get left() { return this.labels.map((label, index) => index + 1).filter((option) => !this.rejected.includes(option)); }
-        /** Picked, so there's nothing left to choose and it hides */
+        /** Picked, so there's nothing left to choose */
         get done() { return this.picked !== null; }
+        /** Asked for more, so these options are on their way out */
+        get asked() { return !this.done && Boolean(this.more) && Date.now() < this.more.at + WATCH_FOR; }
+        get away() { return this.done || this.asked; }
+        /** Only the note shows */
+        get waiting() { return this.finishing || this.asked; }
         get hasFocus() { return this.shadowRoot.activeElement !== null; }
 
         reset() {
@@ -480,6 +483,8 @@
                 localStorage.setItem(this.storageKey, text);
             } catch {}
             this.dispatchEvent(new CustomEvent('skiffle:change', { bubbles: true, detail: { name: this.name, option: current, label: labels[current - 1], picked, more } }));
+            clearTimeout(this.expiry);
+            if (this.asked) this.expiry = setTimeout(settle, more.at + WATCH_FOR - Date.now());
             this.report();
             this.render();
         }
@@ -546,7 +551,7 @@
             this.closeKeys();
             const hadFocus = this.hasFocus;
             Object.assign(this, { picked: this.current, undone: false });
-            lastPicked = this;
+            lastAnswered = this;
             this.publish();
             settle();
             if (hadFocus) this.passFocus();
@@ -560,7 +565,7 @@
             const skipped = this.current;
             this.current = left[(left.indexOf(skipped) + 1) % left.length];
             this.rejected.push(skipped);
-            lastPicked = null;
+            lastAnswered = null;
             this.publish();
             // × greys out on the last option, which would drop focus
             if (hadFocus && this.left.length < 2) this.$('.next').focus();
@@ -573,11 +578,12 @@
             this.publish();
         }
 
-        /** Undoes the pick, for as long as the agent hasn't taken the toggle out. What was skipped stays skipped */
-        unpick() {
-            clearTimeout(this.watching);
-            Object.assign(this, { picked: null, more: null, finishing: false, undone: true, run: null });
-            lastPicked = null;
+        /** Undoes the pick or the request for more, for as long as the agent hasn't taken the toggle out. What was skipped stays skipped */
+        undo() {
+            // After M a new set may still be on its way, so keep watching for it
+            if (this.done) { clearTimeout(this.watching); this.run = null; }
+            Object.assign(this, { picked: null, more: null, finishing: false, undone: true });
+            lastAnswered = null;
             driven = this;
             this.publish();
             settle();
@@ -633,10 +639,16 @@
             this.$('#comment').focus({ preventScroll: true });
         }
 
+        /** Hides the options too, as they're about to be replaced */
         send() {
-            this.more = { option: this.current, comment: this.$('#comment').value.trim(), at: Date.now() };
-            this.publish();
+            const comment = this.$('#comment').value.trim();
             this.stopAsking();
+            const hadFocus = this.hasFocus;
+            Object.assign(this, { more: { option: this.current, comment, at: Date.now() }, undone: false });
+            lastAnswered = this;
+            this.publish();
+            settle();
+            if (hadFocus) this.passFocus();
         }
 
         stopAsking() {
@@ -654,16 +666,15 @@
         }
 
         render() {
-            const { labels, rejected, left, isBeforeAfter, shortcuts: keys, theme } = this;
+            const { labels, rejected, left, isBeforeAfter, waiting, shortcuts: keys, theme } = this;
             const several = toggles.size > 1;
             const prefix = several ? `${this.name} · ` : '';
             const states = {
                 'is-done': this.done,
-                'is-asked': this.more && !this.done,
-                'is-finishing': this.finishing,
+                'is-waiting': waiting,
                 'is-before-after': isBeforeAfter,
-                'is-driven': several && driven === this,
-                'is-idle': several && driven !== this && !this.finishing,
+                'is-driven': several && driven === this && !waiting,
+                'is-idle': several && driven !== this && !waiting,
                 'is-dark': theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches,
             };
             for (const [state, on] of Object.entries(states)) this.$('.pill').classList.toggle(state, Boolean(on));
@@ -688,7 +699,7 @@
             this.$('.pick').title = hint('pick', 'Pick this one');
             this.$('.skip').title = hint('skip', 'Skip this one from now on');
             this.$('.skip').disabled = left.length < 2;
-            this.$('.note span').textContent = this.finishing ? `Finishing off “${labels[this.picked - 1]}”` : this.more ? `Making more like “${labels[this.more.option - 1]}”` : '';
+            this.$('.note span').textContent = this.finishing ? `Finishing off “${labels[this.picked - 1]}”` : this.asked ? `Making more like “${labels[this.more.option - 1]}”` : '';
 
             // Only the top toggle has the ?, as there's no room above the others
             this.$('.help').hidden = isBeforeAfter || !this.isTop;

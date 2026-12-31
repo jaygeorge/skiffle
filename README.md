@@ -2,7 +2,7 @@
 
 Skiffle is a skill for Claude Code and other coding agents. Ask for a design change, and instead of describing the ways it could look, your agent builds them all on your page. You flip through them with a small toggle in the corner, pick one, and the agent makes it permanent and clears up the rest.
 
-You can keep refining the design without going back to the chat. When an option is close, press M and say what you'd change, such as "softer, and a bit smaller". Your agent builds a new set from it on the same page. Go round as many times as you like, then tick the one you want.
+You can keep refining the design without going back to the chat. When an option is close, press M and say what you'd change, such as "softer, and a bit smaller". The toggle steps aside while your agent builds a new set from it on the same page. Go round as many times as you like, then tick the one you want.
 
 ![A music player changing as the toggle flips through four options. Pressing M asks for a warmer one with a bigger play button, and a new set arrives to pick from](docs/skiffle.gif)
 
@@ -70,7 +70,7 @@ That's remembered in your browser for the site you're on. To use the same keys i
 
 The names are `next`, `pick`, `skip`, `restore`, `more` and `switch`, and `none` turns one off.
 
-`restore` undoes a pick while your agent is still building it, and brings back everything you've skipped, in case you did either by accident. It's off until you give it a key, such as Shift+G.
+`restore` undoes a pick, or a request for more, while your agent is still building it, and brings back everything you've skipped, in case you did either by accident. It's off until you give it a key, such as Shift+G.
 
 ## Without an agent
 

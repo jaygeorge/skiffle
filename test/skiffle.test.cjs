@@ -10,8 +10,8 @@ const toggle = (attributes = '', name = 'card') => `<skiffle-toggle name="${name
 const tests = {
     async 'every key leaves focus and Tab where they were'({ open }) {
         for (const start of ['body', 'first', 'second', 'box']) {
-            for (const keys of [[], ['d'], ['g'], ['q'], ['m', 'Escape'], ['m', 'Enter'], ['m', 'x', 'Enter', 'd']]) {
-                const { page, focus } = await open(toggle());
+            for (const keys of [[], ['d'], ['g'], ['q'], ['m', 'Escape'], ['m', 'Enter'], ['m', 'x', 'Enter', 'd'], ['m', 'Enter', 'Shift+G', 'd']]) {
+                const { page, focus } = await open(toggle('keys="restore=shift+g"'));
                 if (start !== 'body') await page.focus(`#${start}`);
                 for (const key of keys) await page.keyboard.press(key);
                 assert.equal(await focus(), start, `${start}: ${keys}`);
@@ -85,7 +85,8 @@ const tests = {
         const saved = await state();
         assert.deepEqual([saved.current, saved.rejected, saved.more.option, saved.more.comment], [3, [2], 3, 'dqg “bigger”']);
         assert.match(await page.evaluate(() => localStorage.getItem('skiffle.card')), /^[\x20-\x7e]+$/);
-        await page.keyboard.press('g');
+        await page.evaluate(() => { document.querySelector('skiffle-toggle').keys = 'restore=shift+g'; });
+        for (const key of ['Shift+G', 'g']) await page.keyboard.press(key);
         assert.equal(await page.locator('skiffle-toggle .pill').isVisible(), false);
         await page.reload();
         assert.deepEqual([await attribute(), await page.locator('skiffle-toggle .pill').isVisible()], ['3', false]);
@@ -122,6 +123,41 @@ const tests = {
         }
         await page.emulateMedia({ reducedMotion: 'reduce' });
         assert.equal(await page.evaluate(() => document.querySelector('skiffle-toggle').shadowRoot.getAnimations().length), 0);
+    },
+    async 'the options go away once more are asked for, and come back with the restore shortcut or after 15 minutes'({ open }) {
+        const { page, state, focus, inside, attribute } = await open(toggle('keys="restore=shift+g"'));
+        const parts = () => Promise.all(['.next', '.pick', '.skip', '.help-button', '.note'].map((part) => page.locator(`skiffle-toggle ${part}`).isVisible()));
+        const gone = [false, false, false, false, true];
+        await page.focus('#second');
+        for (const key of ['q', 'm', 'Enter']) await page.keyboard.press(key);
+        assert.deepEqual([await parts(), await focus()], [gone, 'second']);
+        const asked = await state();
+        for (const key of ['d', 'q', 'g', 'm']) await page.keyboard.press(key);
+        assert.deepEqual([await state(), await attribute(), await page.locator('skiffle-toggle .more').isVisible()], [asked, '2', false]);
+        await page.reload();
+        assert.deepEqual(await parts(), gone);
+        await page.keyboard.press('Shift+G');
+        assert.deepEqual([await parts(), (await state()).more, (await state()).rejected], [[true, true, true, true, false], null, [1]]);
+        // Asked from inside the toggle, which is about to hide
+        await page.focus('skiffle-toggle .next');
+        for (const key of ['m', 'Enter']) await page.keyboard.press(key);
+        assert.deepEqual([await focus(), await inside()], ['last', undefined]);
+        // Nothing came of it
+        await page.evaluate(() => {
+            const saved = JSON.parse(localStorage.getItem('skiffle.card'));
+            saved.more.at = Date.now() - 15 * 60 * 1000 + 1500;
+            localStorage.setItem('skiffle.card', JSON.stringify(saved));
+        });
+        await page.reload();
+        assert.deepEqual(await parts(), gone);
+        await page.waitForTimeout(2000);
+        assert.deepEqual(await parts(), [true, true, true, true, false]);
+        // With two, the other one stays and takes the keys
+        const two = await open(toggle('', 'low') + toggle('stack="1"', 'high'));
+        for (const key of ['m', 'Enter', 'd']) await two.page.keyboard.press(key);
+        assert.deepEqual([await two.attribute('low'), await two.attribute('high')], ['1', '2']);
+        const [note, pill] = await Promise.all(['[name=low] .note', '[name=high] .pill'].map((part) => two.page.locator(`skiffle-toggle${part}`).boundingBox()));
+        assert.ok(note.y + note.height <= pill.y, JSON.stringify([note, pill]));
     },
     async 'an optional shortcut brings back what was skipped, on the outlined toggle only'({ open }) {
         const { page, state, focus, inside, attribute } = await open(toggle('keys="restore=shift+g"') + toggle('keys="restore=shift+g" stack="1"', 'high'));
@@ -383,10 +419,11 @@ const tests = {
         await change(more.page, toggle(tell, 'card-2'));
         await more.page.locator('skiffle-toggle[name="card-2"]').waitFor({ state: 'attached' });
         await more.page.waitForFunction(() => document.activeElement.id === 'second');
+        await more.page.evaluate(() => localStorage.clear());
         // Taken out after a pick, but not while a field is being filled in
         const picked = await start();
         await picked.page.keyboard.press('g');
-        await picked.page.waitForFunction(() => document.querySelector('skiffle-toggle').shadowRoot.querySelector('.is-finishing'));
+        await picked.page.waitForFunction(() => document.querySelector('skiffle-toggle').shadowRoot.querySelector('.is-waiting'));
         assert.equal(await picked.text(), 'Finishing off “One”');
         assert.equal(await picked.page.locator('skiffle-toggle .next').isVisible(), false);
         await picked.page.focus('#field');
