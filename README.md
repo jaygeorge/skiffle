@@ -4,7 +4,7 @@ Skiffle is a skill for Claude Code and other coding agents. Ask for a design cha
 
 You can keep refining the design without going back to the chat. When an option is close, press M and say what you'd change, such as "softer, and a bit smaller". Your agent builds a new set from it on the same page. Go round as many times as you like, then tick the one you want.
 
-![A card changing as the toggle flips through four options, then picks one](docs/skiffle.gif)
+![A music player changing as the toggle flips through four options. Pressing M asks for a warmer one with a bigger play button, and a new set arrives to pick from](docs/skiffle.gif)
 
 ## Install
 
