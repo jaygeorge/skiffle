@@ -54,6 +54,24 @@ const tests = {
         assert.equal((await state()).picked, 3);
         assert.equal(await focus(), 'last');
     },
+    async 'Tab turns ✓ and × solid, light or dark, and clicking them does not'({ open }) {
+        const { page, inside } = await open(toggle());
+        const look = (button) => page.locator(`skiffle-toggle ${button}`).evaluate((el) => { const { backgroundColor, color, outlineColor } = getComputedStyle(el); return [backgroundColor, color, outlineColor]; });
+        const none = 'rgba(0, 0, 0, 0)';
+        await page.click('skiffle-toggle .skip');
+        assert.notEqual((await look('.skip'))[0], 'rgb(34, 34, 34)');
+        await page.focus('#last');
+        for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
+        assert.deepEqual(await look('.pick'), ['rgb(34, 34, 34)', 'rgb(255, 255, 255)', none]);
+        for (let i = 0; i < 2; i++) await page.keyboard.press('Tab');
+        assert.equal(await inside(), 'Skip this option');
+        // With the pointer on it too
+        await page.hover('skiffle-toggle .skip');
+        assert.deepEqual(await look('.skip'), ['rgb(34, 34, 34)', 'rgb(255, 255, 255)', none]);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.waitForTimeout(100);
+        assert.deepEqual(await look('.skip'), ['rgb(238, 238, 238)', 'rgb(42, 42, 42)', none]);
+    },
     async 'next, skip, pick and more do their jobs, and survive a reload'({ open }) {
         const { page, state, attribute } = await open(toggle());
         await page.keyboard.press('d');

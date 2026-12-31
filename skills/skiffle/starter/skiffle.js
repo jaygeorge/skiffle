@@ -267,7 +267,9 @@
                 display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 34px; height: 34px;
                 border-radius: 999px; background: var(--mark); color: var(--mark-text); font-size: 18px; line-height: 1;
             }
-            .mark:is(:hover, :focus-visible):not(:disabled) { background: var(--mark-over); color: var(--mark-over-text); }
+            .mark:hover:not(:disabled) { background: var(--mark-over); color: var(--mark-over-text); }
+            /* Solid, as a ring would touch the pill's outline. High contrast mode still draws one */
+            .mark:focus-visible:not(:disabled) { outline-color: transparent; background: var(--text); color: var(--back); }
             .mark:disabled { cursor: default; opacity: 0.4; }
 
             .help { position: absolute; inset: auto auto calc(100% + 6px) 9px; }
