@@ -41,7 +41,7 @@ The defaults are D next, G pick, Q skip, M more like this and S switch toggle. B
 <skiffle-toggle name="card" options="…" keys="next=right pick=shift+p skip=none"></skiffle-toggle>
 ```
 
-When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `more` and `switch`. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
+When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `restore`, `more` and `switch`. `restore` brings back everything skipped in the round, and is off until it has a key. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
 
 The user can also change them on the page: click the ?, click a key, press another. That's saved in the browser for that site, in `localStorage` under `skiffle-keys`: `{"keys": {"next": "arrowright", "skip": null, …}, "instead": "…", "at": 1767000000000}`. If you can read their open tab, copy newer ones into `keys.json` (`null` is `none`), so they apply in every project.
 
@@ -92,7 +92,7 @@ Check that every selector matches real markup, every custom property exists, eac
 - Say where the toggle is, then give a table for each one: `#`, the option's label, and what it does or looks like. With several toggles, go top to bottom as they sit on screen.
 - Recommend one, with the reason.
 - Link to where the options live (`file:line`), and say what's uncommitted.
-- Say how to answer: ✓ picks the option showing, × skips it for good, and M asks for more like it. Say you'll carry on once they tick one, or if you aren't waiting on the page, ask them to tell you. They can always just say the number.
+- Say how to answer: ✓ picks the option showing, × skips it, and M asks for more like it. Say you'll carry on once they tick one, or if you aren't waiting on the page, ask them to tell you. They can always just say the number.
 
 ## 5. When they pick
 

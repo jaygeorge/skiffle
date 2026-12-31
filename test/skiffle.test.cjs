@@ -105,6 +105,44 @@ const tests = {
         await page.emulateMedia({ reducedMotion: 'reduce' });
         assert.equal(await page.evaluate(() => document.querySelector('skiffle-toggle').shadowRoot.getAnimations().length), 0);
     },
+    async 'an optional shortcut brings back what was skipped, on the outlined toggle only'({ open }) {
+        const { page, state, focus, inside, attribute } = await open(toggle('keys="restore=shift+g"') + toggle('keys="restore=shift+g" stack="1"', 'high'));
+        const skipped = () => page.evaluate(() => ['card', 'high'].map((name) => JSON.parse(localStorage.getItem(`skiffle.${name}`)).rejected));
+        await page.focus('#second');
+        for (const key of ['q', 'q', 's', 'q']) await page.keyboard.press(key);
+        assert.deepEqual(await skipped(), [[1, 2], [1]]);
+        await page.keyboard.press('s');
+        await page.keyboard.press('Shift+G');
+        assert.deepEqual([await skipped(), await attribute(), await focus()], [[[], [1]], '3', 'second']);
+        assert.match(await page.locator('skiffle-toggle[name=card] .label:not(.is-sizer)').innerText(), /3\/3 · Three$/);
+        await page.reload();
+        assert.deepEqual((await state()).rejected, []);
+        // From ×, which was greyed out on the last one
+        await page.focus('skiffle-toggle[name=card] .skip');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Enter');
+        assert.equal(await inside(), 'next');
+        await page.keyboard.press('Shift+G');
+        assert.deepEqual([await inside(), await page.locator('skiffle-toggle[name=card] .skip').isDisabled()], ['next', false]);
+        // A picked toggle stays gone
+        await page.keyboard.press('q');
+        await page.keyboard.press('g');
+        await page.keyboard.press('s');
+        await page.keyboard.press('Shift+G');
+        assert.deepEqual([(await state()).rejected.length, await page.locator('skiffle-toggle[name=card] .pill').isVisible()], [1, false]);
+    },
+    async 'without a key for it, nothing brings skipped options back, and one can be added from the ?'({ open }) {
+        const { page, state } = await open(toggle());
+        await page.keyboard.press('q');
+        await page.keyboard.press('Shift+G');
+        assert.deepEqual((await state()).rejected, [1]);
+        await page.click('skiffle-toggle .help-button');
+        await page.click('skiffle-toggle .key[data-action=restore]');
+        await page.keyboard.press('r');
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('r');
+        assert.deepEqual((await state()).rejected, []);
+    },
     async 'typing in a field is never a shortcut'({ open }) {
         const { page, attribute } = await open(toggle());
         await page.focus('#field');
@@ -128,7 +166,7 @@ const tests = {
         await page.keyboard.press('Shift+P');
         assert.equal((await state()).picked, 2);
         const names = await page.locator('skiffle-toggle .key').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label').split(': ')[1]));
-        assert.deepEqual([names, await page.locator('skiffle-toggle .key svg').count()], [['→', 'Shift+P', 'off', '?', 'S'], 1]);
+        assert.deepEqual([names, await page.locator('skiffle-toggle .key svg').count()], [['→', 'Shift+P', 'off', 'off', '?', 'S'], 1]);
     },
     async 'Enter or Space as a shortcut still presses buttons, and bad shortcuts warn'({ open }) {
         const { page, attribute, warnings } = await open(toggle('keys="next=space pick=tab jump=j skip=m"'));
@@ -164,7 +202,7 @@ const tests = {
         await key('more').click();
         await page.keyboard.press('Escape');
         const names = await panel.locator('.key').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label').split(': ')[1]));
-        assert.deepEqual(names.slice(0, 4), ['Shift+J', 'J', 'off', 'M']);
+        assert.deepEqual(names.slice(0, 5), ['Shift+J', 'J', 'off', 'off', 'M']);
         await page.keyboard.press('Escape');
         assert.deepEqual([await panel.isVisible(), await focus()], [false, 'field']);
 
@@ -235,7 +273,7 @@ const tests = {
         assert.equal(await panel.isVisible(), false);
         await page.keyboard.press('Tab');
         await page.keyboard.press('Enter');
-        for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+        for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
         assert.equal(await inside(), 'Reset shortcuts');
         await page.keyboard.press('Enter');
         assert.equal(await inside(), 'Keyboard shortcuts');

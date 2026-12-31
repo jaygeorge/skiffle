@@ -26,7 +26,7 @@ Then ask for something, such as "give me options for the card's shadow".
 | --- | ------ | -------------------------------------------------------- |
 | D   | Label  | Shows the next option                                    |
 | G   | ✓      | Picks the one showing and hides the toggle               |
-| Q   | ×      | Skips the one showing for good                           |
+| Q   | ×      | Skips the one showing                                    |
 | M   |        | Asks for more like the one showing, with a comment       |
 | S   |        | Moves the keys to another toggle, when there are several |
 
@@ -46,7 +46,9 @@ That's remembered in your browser for the site you're on. To use the same keys i
 { "next": "right", "pick": "shift+p", "skip": "none" }
 ```
 
-The names are `next`, `pick`, `skip`, `more` and `switch`, and `none` turns one off.
+The names are `next`, `pick`, `skip`, `restore`, `more` and `switch`, and `none` turns one off.
+
+`restore` brings back everything you've skipped in a round, in case you skip one by accident. It's off until you give it a key, such as Shift+G.
 
 ## Without an agent
 

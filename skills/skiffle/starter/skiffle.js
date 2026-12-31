@@ -11,6 +11,7 @@
  *     name          what the toggle is for; with several on a page it starts each label
  *     options       the labels, separated by |. Exactly "Before|After" gives a plain switch: nothing to pick, skip or ask for
  *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off.
+ *                   "restore=shift+g" adds one that brings back everything skipped
  *                   Any changed from the ? are saved in localStorage (skiffle-keys), and win until this attribute changes
  *     tell          the address from scripts/wait.mjs, to tell your agent when something is picked or asked for
  *     storage-key   where the choice is saved in localStorage (skiffle.<name>)
@@ -20,8 +21,9 @@
 (() => {
     if (customElements.get('skiffle-toggle')) return;
 
-    const KEYS = { next: 'd', pick: 'g', skip: 'q', more: 'm', switch: 's' };
-    const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', more: 'More like this', switch: 'Switch toggle' };
+    // null is off until it's given a key
+    const KEYS = { next: 'd', pick: 'g', skip: 'q', restore: null, more: 'm', switch: 's' };
+    const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', restore: 'Bring back skipped', more: 'More like this', switch: 'Switch toggle' };
     const SAVED_KEYS = 'skiffle-keys';
     // Only this computer, whatever the attribute says
     const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/\w+$/;
@@ -480,6 +482,13 @@
             this.publish();
             // × greys out on the last option, which would drop focus
             if (hadFocus && this.left.length < 2) this.$('.next').focus();
+        }
+
+        /** Brings back everything skipped in this round, and stays on the option showing */
+        restore() {
+            if (!this.rejected.length) return;
+            this.rejected = [];
+            this.publish();
         }
 
         /** It hid while it had focus: on to the next toggle, or the last control on the page */
