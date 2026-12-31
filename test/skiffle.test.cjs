@@ -21,6 +21,16 @@ const tests = {
             }
         }
     },
+    async 'it brings its own font, even where the page allows none'({ open }) {
+        const { page } = await open(`<meta http-equiv="Content-Security-Policy" content="font-src 'none'">${toggle()}`);
+        const fonts = await page.evaluate(async () => {
+            await document.fonts.ready;
+            const style = getComputedStyle(document.querySelector('skiffle-toggle').shadowRoot.querySelector('.next'));
+            return { used: style.fontFamily.split(',')[0].replace(/["']/g, ''), loaded: [...document.fonts].map(({ family, status }) => `${family.replace(/["']/g, '')} ${status}`) };
+        });
+        assert.deepEqual(fonts, { used: 'Skiffle JetBrains Mono', loaded: ['Skiffle JetBrains Mono loaded'] });
+        await page.close();
+    },
     async 'M and a click on the toggle carry on from where the page was last clicked'({ open }) {
         const { page, focus } = await open(toggle());
         await page.click('#text');
