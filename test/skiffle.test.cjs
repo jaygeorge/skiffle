@@ -100,7 +100,7 @@ const tests = {
         const back = await page.evaluate(() => {
             const root = document.querySelector('skiffle-toggle').shadowRoot;
             const animations = root.getAnimations().filter((animation) => animation.effect.target.closest('.fan'));
-            const angles = () => [...root.querySelectorAll('.fan rect')].map((strip) => {
+            const angles = () => [...root.querySelectorAll('.note .fan rect')].map((strip) => {
                 const { a, b } = new DOMMatrix(getComputedStyle(strip).transform);
                 return parseFloat(getComputedStyle(strip.parentNode).rotate) + Math.atan2(b, a) * 180 / Math.PI;
             });

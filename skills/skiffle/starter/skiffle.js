@@ -227,7 +227,7 @@
     });
 
     // Five strips, the first on top
-    const FAN = `<svg class="fan" width="20" height="20" viewBox="0 0 96 96" aria-hidden="true">
+    const fan = (size) => `<svg class="fan" width="${size}" height="${size}" viewBox="0 0 96 96" aria-hidden="true">
         ${['#ffa24a', '#ff6f5e', '#ee3f7c', '#b933ab', '#7a2bd0'].map((colour, index) => `<rect style="--turn: ${(4 - index) * 72}deg" x="38" y="4" width="20" height="54" rx="8" fill="${colour}"/>`).join('')}
         <circle cx="48" cy="48" r="13" fill="#7a2bd0"/><circle cx="48" cy="48" r="5" fill="#fff"/>
     </svg>`;
@@ -312,7 +312,7 @@
             .reset:disabled { cursor: default; opacity: 0.5; }
 
             .more:popover-open {
-                position: fixed; inset: auto auto auto 1rem; box-sizing: border-box; width: 22rem; max-width: calc(100vw - 2rem); margin: 0; padding: 14px;
+                position: fixed; inset: auto auto auto 1rem; box-sizing: border-box; width: 24rem; max-width: calc(100vw - 2rem); margin: 0; padding: 14px;
                 border: 1px solid #8884; border-radius: 14px; background: var(--back); box-shadow: 0 4px 16px rgb(0 0 0 / 0.16); color: inherit;
             }
             form { display: grid; grid-template-columns: 1fr auto; gap: 10px 8px; margin: 0; }
@@ -320,12 +320,17 @@
             form :is(input, button) { box-sizing: border-box; height: 34px; margin: 0; padding: 0 12px; border-radius: 8px; color: inherit; font: inherit; }
             form input { width: 100%; min-width: 0; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: transparent; }
             form input:focus-visible { outline: 2px solid; outline-offset: -1px; }
-            form button { display: grid; place-items: center; background: color-mix(in srgb, currentColor 12%, transparent); }
-            form button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 22%, transparent); }
+            form button { display: flex; align-items: center; gap: 7px; padding-inline: 9px 12px; background: var(--mark); }
+            form button:is(:hover, :focus-visible) { background: var(--mark-over); }
+            /* The fan's purple is hard to see on the dark button */
+            .is-dark form .fan [fill="#7a2bd0"] { fill: #b98af0; }
+
+            .fan { flex-shrink: 0; overflow: visible; }
+            .fan rect { transform-origin: 48px 48px; transform: rotate(var(--turn)); }
 
             /* In the pill's place. Until then it's empty, but still there for screen readers */
             .note { position: absolute; pointer-events: none; }
-            .pill:not(.is-waiting) .fan { display: none; }
+            .pill:not(.is-waiting) .note .fan { display: none; }
             .is-waiting .note {
                 position: static; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 31px; max-width: 100%; padding: 0 12px 0 6px;
                 border-radius: 999px; background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap; animation: arrive 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
@@ -336,8 +341,8 @@
                 background: linear-gradient(100deg, currentColor 34%, var(--light), currentColor 66%) 150% 0 / 200% 100%;
                 background-clip: text; -webkit-text-fill-color: transparent; animation: light 2s linear infinite;
             }
-            .fan { flex-shrink: 0; overflow: visible; animation: spin 4.8s linear infinite; }
-            .fan rect { transform-origin: 48px 48px; transform: rotate(var(--turn)); animation: fan 2.4s ease-in-out infinite; }
+            .note .fan { animation: spin 4.8s linear infinite; }
+            .note .fan rect { animation: fan 2.4s ease-in-out infinite; }
             @keyframes arrive { from { opacity: 0; transform: translateX(-16px) scale(0.9); } }
             @keyframes light { to { background-position: -50% 0; } }
             @keyframes spin { to { rotate: 360deg; } }
@@ -350,10 +355,10 @@
                 <form>
                     <label for="comment"></label>
                     <input id="comment" type="text" placeholder="Anything to change? (optional)" autocomplete="off">
-                    <button type="submit"><span class="trim">Ask</span></button>
+                    <button type="submit">${fan(18)}<span class="trim">Ask</span></button>
                 </form>
             </div>
-            <div class="note" role="status">${FAN}<span></span></div>
+            <div class="note" role="status">${fan(20)}<span></span></div>
             <div class="help">
                 <button type="button" class="help-button" aria-label="Keyboard shortcuts" aria-controls="keys"><span class="trim">?</span></button>
                 <div class="keys" id="keys" role="group" aria-label="Keyboard shortcuts">
