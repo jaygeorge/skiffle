@@ -41,7 +41,7 @@ The defaults are D next, G pick, Q skip, M more like this and S switch toggle. B
 <skiffle-toggle name="card" options="…" keys="next=right pick=shift+p skip=none"></skiffle-toggle>
 ```
 
-When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `restore`, `more` and `switch`. `restore` brings back everything skipped in the round, and is off until it has a key. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
+When the user asks to change a shortcut, save it in that file (create it if needed, and keep the others), and update any toggle that's on a page now. The names are `next`, `pick`, `skip`, `restore`, `more` and `switch`. `restore` undoes a pick until the change is in, or brings back everything skipped in the round, and is off until it has a key. A key is a letter, digit or symbol, or `space`, `enter`, `left`, `right`, `up` or `down`, with `shift+`, `ctrl+`, `alt+` or `cmd+` in front if wanted. Tab and Escape can't be used. Say so if a key clashes with one the page or browser already uses.
 
 The user can also change them on the page: click the ?, click a key, press another. That's saved in the browser for that site, in `localStorage` under `skiffle-keys`: `{"keys": {"next": "arrowright", "skip": null, …}, "instead": "…", "at": 1767000000000}`. If you can read their open tab, copy newer ones into `keys.json` (`null` is `none`), so they apply in every project.
 
@@ -60,7 +60,13 @@ The toggle can tell you when the user picks, so they don't have to come back and
 
 With `tell`, the page also loads itself again once the toggle that was ticked, or asked for more, has gone from its HTML. So make every other change first, and swap or remove the `<skiffle-toggle>` **last**, or the user sees half of it. They only need to reload by hand for the first set. A page built by JavaScript relies on its own live reload instead: if it has none, tell them to reload.
 
-A ticked toggle doesn't come back on the page. If they ticked the wrong one, put the round back under a new name, with the skips left out.
+With a `restore` shortcut, the user can undo a tick while you're still building it:
+
+1. Before changing anything, copy the files you're about to change to a temporary folder, and run `node scripts/wait.mjs <address> --picked <name>=<number>` **in the background**, with the option you're building. If other toggles are still open, wait on them in the same command: `<address> <open name> --picked <name>=<number>`.
+2. If it ends with "pick undone", stop, put your copies back, and wait on the toggle again as before (or build the new pick, if it gives one). Say so in a line.
+3. Check it's still running just before you remove the toggle. After that there's nothing to undo, so stop it, or start it again on the toggles still open.
+
+Once the change is in, a ticked toggle doesn't come back. If they ticked the wrong one, put the round back under a new name, with the skips left out.
 
 If you can't run something in the background and be woken when it ends, leave `tell` out and ask the user to tell you when they've picked. Do the same if the page is on another computer, or a content security policy or the browser's permission prompt blocks it.
 
@@ -100,7 +106,7 @@ Check that every selector matches real markup, every custom property exists, eac
 
 A number means the option's original number, the one in brackets once some are skipped. A skipped option is never the pick: if that's what the number says, they mean the position on the toggle. Name the option you're building whenever there's doubt.
 
-With `tell` on the toggle, remove the `<skiffle-toggle>` itself last (see "Hearing about the pick").
+With `tell` on the toggle, remove the `<skiffle-toggle>` itself last, and listen for the pick being undone if there's a `restore` shortcut (see "Hearing about the pick").
 
 1. Move the pick's values into the normal rules, not `data-option` selectors, with comments that describe the result.
 2. Remove the toggle, the prototype CSS, the unused markup and any temporary files. Check the diff, and search for `data-option-<name>`.

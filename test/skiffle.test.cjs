@@ -124,12 +124,6 @@ const tests = {
         assert.equal(await inside(), 'next');
         await page.keyboard.press('Shift+G');
         assert.deepEqual([await inside(), await page.locator('skiffle-toggle[name=card] .skip').isDisabled()], ['next', false]);
-        // A picked toggle stays gone
-        await page.keyboard.press('q');
-        await page.keyboard.press('g');
-        await page.keyboard.press('s');
-        await page.keyboard.press('Shift+G');
-        assert.deepEqual([(await state()).rejected.length, await page.locator('skiffle-toggle[name=card] .pill').isVisible()], [1, false]);
     },
     async 'without a key for it, nothing brings skipped options back, and one can be added from the ?'({ open }) {
         const { page, state } = await open(toggle());
@@ -142,6 +136,35 @@ const tests = {
         await page.keyboard.press('Escape');
         await page.keyboard.press('r');
         assert.deepEqual((await state()).rejected, []);
+    },
+    async 'the restore shortcut undoes a pick until the toggle is taken out, then brings back skips'({ open }) {
+        const keys = 'keys="restore=shift+g"';
+        const { page, state, focus, attribute } = await open(toggle(keys));
+        await page.focus('#second');
+        for (const key of ['q', 'd', 'g']) await page.keyboard.press(key);
+        assert.equal((await state()).picked, 3);
+        await page.reload();
+        assert.equal(await page.locator('skiffle-toggle .next').isVisible(), false);
+        await page.focus('#second');
+        await page.keyboard.press('Shift+G');
+        assert.deepEqual([(await state()).picked, (await state()).rejected, await attribute(), await focus()], [null, [1], '3', 'second']);
+        assert.equal(await page.locator('skiffle-toggle .next').isVisible(), true);
+        await page.keyboard.press('Shift+G');
+        assert.deepEqual((await state()).rejected, []);
+        // With two, whichever was last: a skip on the other one comes back first
+        const two = await open(toggle(keys) + toggle(`${keys} stack="1"`, 'high'));
+        const saved = () => two.page.evaluate(() => ['card', 'high'].map((name) => { const { picked, rejected } = JSON.parse(localStorage.getItem(`skiffle.${name}`)); return [picked, rejected]; }));
+        for (const key of ['g', 'q']) await two.page.keyboard.press(key);
+        assert.deepEqual(await saved(), [[3, []], [null, [1]]]);
+        await two.page.keyboard.press('Shift+G');
+        assert.deepEqual(await saved(), [[3, []], [null, []]]);
+        await two.page.keyboard.press('Shift+G');
+        assert.deepEqual(await saved(), [[null, []], [null, []]]);
+        // Off unless it has a key
+        const off = await open(toggle('', 'off'));
+        await off.page.keyboard.press('g');
+        await off.page.keyboard.press('Shift+G');
+        assert.equal(await off.page.locator('skiffle-toggle .next').isVisible(), false);
     },
     async 'typing in a field is never a shortcut'({ open }) {
         const { page, attribute } = await open(toggle());

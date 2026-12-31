@@ -4,6 +4,8 @@
  *
  *     node wait.mjs                          prints a new address, for the toggle's tell attribute
  *     node wait.mjs <address> <name> [...]   waits for the toggles with those names, then prints what happened and ends
+ *     node wait.mjs <address> [<name> ...] --picked <name>=<number> [...]
+ *                                            while building a pick, also ends if it's undone or changed
  *
  * It ends a second after every toggle is ticked, or 5 after M asks for more. When only some are ticked, it gives the others 20.
  * The toggle keeps trying until something is listening, so a tick from before this started still arrives.
@@ -13,7 +15,11 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 
 const ALL_TICKED = 1000, SOME_TICKED = 20000, ASKED = 5000, LIMIT = 7 * 24 * 3600 * 1000, BIGGEST = 100000;
-const [address, ...names] = process.argv.slice(2);
+const [address, ...rest] = process.argv.slice(2);
+const split = rest.includes('--picked') ? rest.indexOf('--picked') : rest.length;
+const names = rest.slice(0, split);
+// The options being built, by toggle
+const building = new Map(rest.slice(split + 1).map((pick) => [pick.slice(0, pick.lastIndexOf('=')), Number(pick.slice(pick.lastIndexOf('=') + 1))]));
 
 if (!address) {
     const server = createServer().listen(0, '127.0.0.1', () => {
@@ -22,7 +28,7 @@ if (!address) {
     });
 } else {
     const [, port, path] = address.match(/^http:\/\/127\.0\.0\.1:(\d+)(\/[0-9a-f]{24})$/) ?? [];
-    if (!port || !names.length) {
+    if (!port || !(names.length || building.size) || [...building].some(([name, option]) => !name || !(option >= 1))) {
         console.error('Give the address this printed, then the name of each toggle: node wait.mjs http://127.0.0.1:… card');
         process.exit(1);
     }
@@ -46,17 +52,27 @@ function wait(port, path) {
             const toggle = read(body);
             response.writeHead(toggle ? 204 : 400).end();
             // Requests can arrive out of order
-            if (!toggle || !names.includes(toggle.name) || toggle.at < toggles.get(toggle.name)?.at) return;
+            if (!toggle || !(names.includes(toggle.name) || building.has(toggle.name)) || toggle.at < toggles.get(toggle.name)?.at) return;
             toggles.set(toggle.name, toggle);
             clearTimeout(timer);
             const ticked = names.filter((name) => toggles.get(name)?.picked).length;
             const asked = names.some((name) => toggles.get(name)?.more);
-            const delay = ticked === names.length ? ALL_TICKED : ticked ? SOME_TICKED : asked ? ASKED : null;
+            const changed = [...building.keys()].some(isChanged);
+            const delay = changed || (ticked && ticked === names.length) ? ALL_TICKED : ticked ? SOME_TICKED : asked ? ASKED : null;
             if (delay) timer = setTimeout(finish, delay);
         });
     });
 
+    /** Loading the page again repeats the pick, which changes nothing */
+    function isChanged(name) {
+        return toggles.has(name) && toggles.get(name).picked !== building.get(name);
+    }
+
     function finish() {
+        for (const name of building.keys()) {
+            const { picked, more } = toggles.get(name) ?? {};
+            console.log(`${name}: ${!isChanged(name) ? 'still picked' : picked || more ? `pick undone, then ${describe(toggles.get(name))}` : 'pick undone, so the options are back on the page'}`);
+        }
         for (const name of names) console.log(`${name}: ${describe(toggles.get(name))}`);
         process.exit(0);
     }

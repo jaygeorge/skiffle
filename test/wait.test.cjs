@@ -45,6 +45,24 @@ const tests = {
         await page.keyboard.press('Enter');
         assert.equal(await wait.end, 'card: asked for more like #2 · Two, with the comment "“softer”, é"');
     },
+    async 'while a pick is being built, undoing or changing it gets through, and a reload does not'({ open, address }) {
+        const page = await open('card');
+        const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
+        await press('g');
+        assert.equal(await start(address, 'card').end, 'card: ticked #1 · One');
+        const building = start(address, '--picked', 'card=1');
+        await page.reload();
+        await page.locator('skiffle-toggle .is-finishing').waitFor();
+        await sleep(1500);
+        assert.equal(building.ended, false);
+        await press('Shift+G');
+        assert.equal(await building.end, 'card: pick undone, so the options are back on the page');
+        assert.equal(await page.locator('skiffle-toggle .next').isVisible(), true);
+        assert.equal(await page.locator('skiffle-toggle .note').isVisible(), false);
+        // Undone and picked again before anything was listening
+        await press('g', 'Shift+G', 'd', 'g');
+        assert.equal(await start(address, '--picked', 'card=1').end, 'card: pick undone, then ticked #2 · Two');
+    },
     async 'it ignores other addresses, other toggles and nonsense'({ address }) {
         const wait = start(address, 'card');
         for (let i = 0; i < 50 && !(await fetch(address).catch(() => null)); i++) await sleep(100);
@@ -74,7 +92,7 @@ const tests = {
         });
         await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
         const open = async (...names) => {
-            markup = names.map((toggle, stack) => `<skiffle-toggle name="${toggle}" options="One|Two|Three" stack="${stack}" tell="${address}"></skiffle-toggle>`).join('');
+            markup = names.map((toggle, stack) => `<skiffle-toggle name="${toggle}" options="One|Two|Three" stack="${stack}" keys="restore=shift+g" tell="${address}"></skiffle-toggle>`).join('');
             const page = await context.newPage();
             await page.goto(`http://127.0.0.1:${server.address().port}/`);
             return page;

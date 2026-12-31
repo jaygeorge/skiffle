@@ -11,7 +11,7 @@
  *     name          what the toggle is for; with several on a page it starts each label
  *     options       the labels, separated by |. Exactly "Before|After" gives a plain switch: nothing to pick, skip or ask for
  *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off.
- *                   "restore=shift+g" adds one that brings back everything skipped
+ *                   "restore=shift+g" adds one that undoes a pick until the change is in, or brings back everything skipped
  *                   Any changed from the ? are saved in localStorage (skiffle-keys), and win until this attribute changes
  *     tell          the address from scripts/wait.mjs, to tell your agent when something is picked or asked for. The page then loads
  *                   itself again once the agent has replaced the toggle or taken it out
@@ -24,7 +24,7 @@
 
     // null is off until it's given a key
     const KEYS = { next: 'd', pick: 'g', skip: 'q', restore: null, more: 'm', switch: 's' };
-    const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', restore: 'Bring back skipped', more: 'More like this', switch: 'Switch toggle' };
+    const ACTIONS = { next: 'Next option', pick: 'Pick this one', skip: 'Skip this one', restore: 'Bring back options', more: 'More like this', switch: 'Switch toggle' };
     const SAVED_KEYS = 'skiffle-keys';
     // Only this computer, whatever the attribute says
     const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/\w+$/;
@@ -47,6 +47,7 @@
 
     const toggles = new Set();
     let driven = null; // The toggle the keys act on, when there are several
+    let lastPicked = null; // The toggle last picked on, unless something has been skipped since
     let recording = null; // The shortcut being changed, as { toggle, action }
     let lastTyped = null; // The field on the page last typed in
     let lastPressed = null; // Where on the page was last clicked, which is where Tab carries on from
@@ -148,6 +149,12 @@
         toggles.forEach((toggle) => toggle.render());
     }
 
+    /** The toggle whose pick the restore key would undo. Skips made since, or on the outlined toggle, come back first */
+    function undoable(active) {
+        if (lastPicked?.isConnected && lastPicked.done) return lastPicked;
+        return active?.rejected.length ? null : [...toggles].findLast((toggle) => toggle.done);
+    }
+
     /** Leaves Tab where it was on the page. Closing the form or clicking the toggle would otherwise make it carry on from the toggle */
     function restoreTab(element) {
         if (element?.isConnected && element !== document.body) return element.focus({ preventScroll: true });
@@ -202,6 +209,11 @@
 
         const left = showing();
         const active = left.includes(driven) ? driven : left[0];
+        const picked = undoable(active);
+        if (picked?.shortcuts.restore === pressed && !event.repeat) {
+            event.preventDefault();
+            return picked.unpick();
+        }
         if (!active) return;
         const action = Object.keys(KEYS).find((name) => active.shortcuts[name] === pressed);
         if (!action || active.asking || (action === 'switch' && left.length < 2) || (active.isBeforeAfter && !['next', 'switch'].includes(action))) return;
@@ -435,7 +447,7 @@
         get hasFocus() { return this.shadowRoot.activeElement !== null; }
 
         reset() {
-            Object.assign(this, { current: 1, rejected: [], picked: null, more: null, finishing: false });
+            Object.assign(this, { current: 1, rejected: [], picked: null, more: null, finishing: false, undone: false });
         }
 
         load() {
@@ -470,15 +482,18 @@
             this.render();
         }
 
-        /** Tells the agent about a pick, or a request for more. It may not be listening yet, so this keeps trying, less and less often */
+        /** Tells the agent about a pick, an undone one, or a request for more. It may not be listening yet, so this keeps trying, less and less often */
         async report(delay = 2000) {
             clearTimeout(this.retry);
             const { name, labels, rejected, picked, more } = this;
-            if (!ADDRESS.test(this.tell ?? '') || !(picked || more)) return;
+            if (!ADDRESS.test(this.tell ?? '') || !(picked || more || this.undone)) return;
             const at = this.reported = Math.max(Date.now(), (this.reported ?? 0) + 1);
             try {
                 const { ok } = await fetch(this.tell, { method: 'POST', body: JSON.stringify({ name, labels, rejected, picked, more, at }) });
-                if (ok) return this.watch();
+                if (ok) {
+                    if (at === this.reported) this.undone = false;
+                    return this.watch();
+                }
             } catch {}
             // Something newer may have been sent since
             if (at === this.reported && this.isConnected) this.retry = setTimeout(() => this.report(Math.min(delay * 2, 30000)), delay);
@@ -528,7 +543,8 @@
         pick() {
             this.closeKeys();
             const hadFocus = this.hasFocus;
-            this.picked = this.current;
+            Object.assign(this, { picked: this.current, undone: false });
+            lastPicked = this;
             this.publish();
             settle();
             if (hadFocus) this.passFocus();
@@ -542,6 +558,7 @@
             const skipped = this.current;
             this.current = left[(left.indexOf(skipped) + 1) % left.length];
             this.rejected.push(skipped);
+            lastPicked = null;
             this.publish();
             // × greys out on the last option, which would drop focus
             if (hadFocus && this.left.length < 2) this.$('.next').focus();
@@ -552,6 +569,16 @@
             if (!this.rejected.length) return;
             this.rejected = [];
             this.publish();
+        }
+
+        /** Undoes the pick, for as long as the agent hasn't taken the toggle out. What was skipped stays skipped */
+        unpick() {
+            clearTimeout(this.watching);
+            Object.assign(this, { picked: null, more: null, finishing: false, undone: true, run: null });
+            lastPicked = null;
+            driven = this;
+            this.publish();
+            settle();
         }
 
         /** It hid while it had focus: on to the next toggle, or the last control on the page */
