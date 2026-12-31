@@ -237,20 +237,25 @@
             :host { display: contents; }
             .pill {
                 --line: #d6d6d6; --back: #fff; --text: #222; --mark: #efefef; --mark-text: #666; --mark-over: #e0e0e0; --mark-over-text: #222;
+                --light: #7a2bd0, #ee3f7c, #ff8a4a;
                 position: fixed; inset-inline-start: 1rem; z-index: 2147483647;
                 display: inline-flex; align-items: center; gap: 10px; box-sizing: border-box; max-width: calc(100vw - 2rem);
                 padding: 4px; border: 1px solid var(--line); border-radius: 999px;
                 background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); color: var(--text);
                 font: 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: normal; text-align: start; text-transform: none;
             }
-            .pill.is-dark { --line: #444; --back: #2a2a2a; --text: #eee; --mark: #3a3a3a; --mark-text: #bbb; --mark-over: #4a4a4a; --mark-over-text: #fff; }
+            .pill.is-dark { --line: #444; --back: #2a2a2a; --text: #eee; --mark: #3a3a3a; --mark-text: #bbb; --mark-over: #4a4a4a; --mark-over-text: #fff; --light: #b98af0, #ff6f9e, #ffa24a; }
             .pill.is-done:not(.is-waiting) { display: none; }
             /* Picked or asked for more, with only the note left until the agent is done */
             .pill.is-waiting { min-height: 44px; padding: 0; border-color: transparent; background: none; box-shadow: none; }
             .is-waiting > :not(.note) { display: none; }
             .pill.is-before-after { padding-inline: 14px; }
-            /* With several toggles, the outlined one gets the keys */
-            .pill.is-driven { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
+            /* With several toggles, the outlined one gets the keys. In colour, to show on black and white pages alike */
+            .pill.is-driven {
+                padding: 3px; border: 2px solid transparent; box-shadow: none;
+                background: linear-gradient(var(--back), var(--back)) padding-box, linear-gradient(100deg, var(--light)) border-box;
+            }
+            .pill.is-driven.is-before-after { padding-inline: 13px; }
             .pill.is-idle:not(:hover, :focus-within) { color: #808080; }
             [hidden] { display: none !important; }
             button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -322,11 +327,9 @@
             .note { position: absolute; pointer-events: none; }
             .pill:not(.is-waiting) .fan { display: none; }
             .is-waiting .note {
-                --light: #7a2bd0, #ee3f7c, #ff8a4a;
                 position: static; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 31px; max-width: 100%; padding: 0 12px 0 6px;
                 border-radius: 999px; background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap; animation: arrive 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
             }
-            .is-waiting.is-dark .note { --light: #b98af0, #ff6f9e, #ffa24a; }
             /* The padding keeps the tails of g and y, which the trim would cut off */
             .note span {
                 margin-block: -0.4em; padding-block: 0.4em; overflow: hidden; text-overflow: ellipsis; text-box: trim-both cap alphabetic;

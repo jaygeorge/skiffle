@@ -382,9 +382,14 @@ const tests = {
         const { page, attribute } = await open(toggle('', 'low') + toggle('stack="1"', 'high'));
         await page.keyboard.press('d');
         assert.deepEqual([await attribute('low'), await attribute('high')], ['2', '1']);
+        const pills = () => page.locator('skiffle-toggle .pill').evaluateAll((all) => all.map((pill) => [getComputedStyle(pill).backgroundImage.includes('rgb(238, 63, 124)'), pill.offsetWidth, pill.offsetHeight]));
+        const before = await pills();
+        assert.deepEqual(before.map(([outlined]) => outlined), [true, false]);
         await page.keyboard.press('s');
         await page.keyboard.press('d');
         assert.deepEqual([await attribute('low'), await attribute('high')], ['2', '2']);
+        // The outline moves over, and neither changes size
+        assert.deepEqual(await pills(), before.map(([outlined, ...size]) => [!outlined, ...size]));
         await page.keyboard.press('g');
         await page.keyboard.press('d');
         assert.deepEqual([await attribute('low'), await attribute('high')], ['3', '2']);
