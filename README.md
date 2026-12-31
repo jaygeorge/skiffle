@@ -20,6 +20,24 @@ npx skills add jaygeorge/skiffle
 
 Then ask for something, such as "give me options for the card's shadow".
 
+## Updating
+
+In Claude Code, run this in your terminal, then restart Claude Code:
+
+```
+claude plugin update skiffle@skiffle
+```
+
+To get updates automatically, open `/plugin`, go to Marketplaces, choose skiffle and turn on auto-update.
+
+In other agents:
+
+```
+npx skills update skiffle
+```
+
+If your project has an older copy of the toggle, your agent replaces it the next time you ask for options.
+
 ## The toggle
 
 | Key | Button | What it does                                             |

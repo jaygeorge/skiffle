@@ -1,7 +1,6 @@
 {
     "name": "skiffle",
     "description": "Builds design options behind a toggle on your page, so you can flip through them and pick one.",
-    "version": "0.1.0",
     "author": { "name": "Jay George" },
     "license": "MIT"
 }
