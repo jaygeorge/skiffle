@@ -14,6 +14,8 @@ In Claude Code:
 /plugin install skiffle --marketplace jaygeorge/skiffle
 ```
 
+This needs Claude Code 2.1.275 or later.
+
 In other agents:
 
 ```
@@ -50,7 +52,7 @@ If your project has an older copy of the toggle, your agent replaces it the next
 | M   |        | Asks for more like the one showing, with a comment       |
 | S   |        | Moves the keys to another toggle, when there are several |
 
-Your agent sees your pick and carries on by itself. If you ticked the wrong one, just say so.
+Your agent sees your pick and carries on by itself, and the page reloads when it's done. If you ticked the wrong one, just say so.
 
 This needs Node, and an agent that can wait in the background, as Claude Code can. With any other, tell it once you've picked. The toggle only talks to your own computer.
 

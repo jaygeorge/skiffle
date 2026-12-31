@@ -321,6 +321,48 @@ const tests = {
         for (const key of ['d', 'q', 'd']) { await other.page.keyboard.press(key); widths.push(await width()); }
         assert.equal(new Set(widths).size, 1, String(widths));
     },
+    async 'the page loads itself again once the agent has changed it, and keeps focus'({ open }) {
+        const tell = 'tell="http://127.0.0.1:9/abc"';
+        const change = (page, body, status = 200) => page.route('http://skiffle.local/', (route) => route.fulfill({ status, contentType: 'text/html; charset=utf-8', body: `<!DOCTYPE html><script src="/skiffle.js" defer></script><body>${PAGE}${body}` }));
+        const start = async (attributes = tell) => {
+            const opened = await open(toggle(attributes));
+            await opened.page.route('http://127.0.0.1:9/**', (route) => route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } }));
+            return { ...opened, loads: () => opened.page.evaluate(() => performance.getEntriesByType('navigation')[0].type), text: () => opened.page.locator('skiffle-toggle .note').innerText() };
+        };
+        // A new set after M
+        const more = await start();
+        await more.page.focus('#second');
+        for (const key of ['m', 'Enter']) await more.page.keyboard.press(key);
+        await more.page.waitForTimeout(2500);
+        assert.equal(await more.loads(), 'navigate');
+        // The page is broken while the agent's part way through
+        await change(more.page, '', 500);
+        await more.page.waitForTimeout(3500);
+        assert.equal(await more.loads(), 'navigate');
+        await change(more.page, toggle(tell, 'card-2'));
+        await more.page.locator('skiffle-toggle[name="card-2"]').waitFor({ state: 'attached' });
+        await more.page.waitForFunction(() => document.activeElement.id === 'second');
+        // Taken out after a pick, but not while a field is being filled in
+        const picked = await start();
+        await picked.page.keyboard.press('g');
+        await picked.page.waitForFunction(() => document.querySelector('skiffle-toggle').shadowRoot.querySelector('.is-finishing'));
+        assert.equal(await picked.text(), 'Finishing off “One”');
+        assert.equal(await picked.page.locator('skiffle-toggle .next').isVisible(), false);
+        await picked.page.focus('#field');
+        await picked.page.keyboard.type('hello');
+        await change(picked.page, '');
+        await picked.page.waitForTimeout(4500);
+        assert.equal(await picked.loads(), 'navigate');
+        await picked.page.focus('#last');
+        await picked.page.waitForFunction(() => !document.querySelector('skiffle-toggle'));
+        // Nobody was told, so there's nothing to wait for
+        const alone = await start('');
+        await alone.page.keyboard.press('g');
+        await change(alone.page, '');
+        await alone.page.waitForTimeout(3500);
+        assert.equal(await alone.loads(), 'navigate');
+        assert.equal(await alone.page.locator('skiffle-toggle .note').isVisible(), false);
+    },
 };
 
 (async () => {

@@ -13,7 +13,8 @@
  *     keys          your own shortcuts, such as "next=j pick=k skip=x"; the rest keep their defaults, and "skip=none" turns one off.
  *                   "restore=shift+g" adds one that brings back everything skipped
  *                   Any changed from the ? are saved in localStorage (skiffle-keys), and win until this attribute changes
- *     tell          the address from scripts/wait.mjs, to tell your agent when something is picked or asked for
+ *     tell          the address from scripts/wait.mjs, to tell your agent when something is picked or asked for. The page then loads
+ *                   itself again once the agent has replaced the toggle or taken it out
  *     storage-key   where the choice is saved in localStorage (skiffle.<name>)
  *     stack         0 for the bottom toggle, 1 for the one above; otherwise they stack in page order
  *     theme         light or dark; otherwise it follows the system
@@ -27,6 +28,9 @@
     const SAVED_KEYS = 'skiffle-keys';
     // Only this computer, whatever the attribute says
     const ADDRESS = /^http:\/\/127\.0\.0\.1:\d+\/\w+$/;
+    const SAVED_FOCUS = 'skiffle-focus';
+    // How long to wait for the agent to change the page
+    const WATCH_FOR = 15 * 60 * 1000;
     const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'];
     const NAMES = { cmd: 'meta', command: 'meta', control: 'ctrl', option: 'alt', esc: 'escape', left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown', return: 'enter' };
     const SYMBOLS = { arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: '↵', plus: '+', comma: ',' };
@@ -44,6 +48,7 @@
     const toggles = new Set();
     let driven = null; // The toggle the keys act on, when there are several
     let recording = null; // The shortcut being changed, as { toggle, action }
+    let lastTyped = null; // The field on the page last typed in
     let lastPressed = null; // Where on the page was last clicked, which is where Tab carries on from
 
     /** "Shift+G" and "g+shift" both become "shift+g" */
@@ -138,6 +143,8 @@
         const left = showing();
         if (left.length && !left.includes(driven)) driven = left[0];
         left.forEach((toggle, slot) => toggle.place(slot, slot === left.length - 1));
+        // Above the rest, clear of the ?
+        [...toggles].filter((toggle) => toggle.finishing).forEach((toggle, index) => toggle.place(left.length + index + (left.length ? 0.65 : 0), false));
         toggles.forEach((toggle) => toggle.render());
     }
 
@@ -152,6 +159,23 @@
         if (before === null) start.removeAttribute('tabindex');
         else start.setAttribute('tabindex', before);
     }
+
+    /** Loads the page again, with focus back where it was if the new page has a toggle on it */
+    function reload() {
+        const index = [...document.querySelectorAll(CONTROL)].indexOf(document.activeElement);
+        try { if (index >= 0) sessionStorage.setItem(SAVED_FOCUS, index); } catch {}
+        location.reload();
+    }
+
+    function refocus() {
+        try {
+            const index = sessionStorage.getItem(SAVED_FOCUS);
+            sessionStorage.removeItem(SAVED_FOCUS);
+            if (index !== null && document.activeElement === document.body) document.querySelectorAll(CONTROL)[index]?.focus({ preventScroll: true });
+        } catch {}
+    }
+
+    window.addEventListener('input', (event) => { if (event.target.closest?.(TEXT_FIELD)) lastTyped = event.target; }, true);
 
     window.addEventListener('pointerdown', (event) => {
         if (event.target.closest?.('skiffle-toggle')) return;
@@ -208,7 +232,11 @@
                 font: 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: normal; text-align: start; text-transform: none;
             }
             .pill.is-dark { --line: #444; --back: #2a2a2a; --text: #eee; --mark: #3a3a3a; --mark-text: #bbb; --mark-over: #4a4a4a; --mark-over-text: #fff; }
-            .pill.is-done { display: none; }
+            .pill.is-done:not(.is-finishing) { display: none; }
+            /* Picked, with only the note left until the agent is done */
+            .pill.is-finishing { min-height: 44px; padding: 0; border-color: transparent; background: none; box-shadow: none; }
+            .is-finishing > :not(.note) { display: none; }
+            .pill.is-finishing .note { position: static; translate: none; max-width: 100%; }
             .pill.is-before-after { padding-inline: 14px; }
             /* With several toggles, the outlined one gets the keys */
             .pill.is-driven { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
@@ -277,15 +305,15 @@
             form button { display: grid; place-items: center; background: color-mix(in srgb, currentColor 12%, transparent); }
             form button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 22%, transparent); }
 
-            /* Beside the pill once more have been asked for, with a turning fan and its colours running through the words */
+            /* Beside the pill once more have been asked for, or in its place after a pick */
             .note { position: absolute; inset: 50% auto auto calc(100% + 8px); translate: 0 -50%; pointer-events: none; }
-            .pill:not(.is-asked) .fan { display: none; }
-            .is-asked .note {
+            .pill:not(.is-asked, .is-finishing) .fan { display: none; }
+            :is(.is-asked, .is-finishing) .note {
                 --light: #7a2bd0, #ee3f7c, #ff8a4a;
                 display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 31px; max-width: calc(100vw - 100% - 2rem - 8px); padding: 0 12px 0 6px;
                 border-radius: 999px; background: var(--back); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); white-space: nowrap; animation: arrive 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
             }
-            .is-asked.is-dark .note { --light: #b98af0, #ff6f9e, #ffa24a; }
+            :is(.is-asked, .is-finishing).is-dark .note { --light: #b98af0, #ff6f9e, #ffa24a; }
             /* The padding keeps the tails of g and y, which the trim would cut off */
             .note span {
                 margin-block: -0.4em; padding-block: 0.4em; overflow: hidden; text-overflow: ellipsis; text-box: trim-both cap alphabetic;
@@ -382,6 +410,7 @@
             toggles.delete(this);
             this.closeKeys();
             clearTimeout(this.retry);
+            clearTimeout(this.watching);
             document.documentElement.removeAttribute(`data-option-${this.name}`);
             settle();
         }
@@ -406,7 +435,7 @@
         get hasFocus() { return this.shadowRoot.activeElement !== null; }
 
         reset() {
-            Object.assign(this, { current: 1, rejected: [], picked: null, more: null });
+            Object.assign(this, { current: 1, rejected: [], picked: null, more: null, finishing: false });
         }
 
         load() {
@@ -449,10 +478,44 @@
             const at = this.reported = Math.max(Date.now(), (this.reported ?? 0) + 1);
             try {
                 const { ok } = await fetch(this.tell, { method: 'POST', body: JSON.stringify({ name, labels, rejected, picked, more, at }) });
-                if (ok) return;
+                if (ok) return this.watch();
             } catch {}
             // Something newer may have been sent since
             if (at === this.reported && this.isConnected) this.retry = setTimeout(() => this.report(Math.min(delay * 2, 30000)), delay);
+        }
+
+        /**
+         * Loads the page again once the agent has swapped this toggle for a new set, or taken it out after a pick.
+         * It goes by the page's own HTML, so a page built by JavaScript is left to its own live reload.
+         */
+        async watch() {
+            clearTimeout(this.watching);
+            const { name } = this;
+            const until = Date.now() + WATCH_FOR;
+            const run = this.run = {}; // Asking for more, then picking, starts another
+            const fetchPage = async () => {
+                try {
+                    const response = await fetch(location.href, { cache: 'no-store' });
+                    // Not an error page, which has no toggle either
+                    return response.ok ? await response.text() : '';
+                } catch { return ''; }
+            };
+            const isIn = (html) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('skiffle-toggle')].some((toggle) => (toggle.getAttribute('name') || 'design') === name);
+            if (!isIn(await fetchPage()) || run !== this.run) return;
+            this.finishing = this.done;
+            settle();
+
+            let last = '';
+            const check = async () => {
+                const html = await fetchPage();
+                if (!this.isConnected || run !== this.run) return;
+                if (Date.now() > until) { this.finishing = false; return settle(); }
+                // The same twice in a row, so the agent isn't part way through, and nobody's filling in a field
+                if (html && html === last && !isIn(html) && !(lastTyped && lastTyped === document.activeElement)) return reload();
+                last = html;
+                this.watching = setTimeout(check, 1500);
+            };
+            check();
         }
 
         next() {
@@ -567,10 +630,11 @@
             const prefix = several ? `${this.name} · ` : '';
             const states = {
                 'is-done': this.done,
-                'is-asked': this.more,
+                'is-asked': this.more && !this.done,
+                'is-finishing': this.finishing,
                 'is-before-after': isBeforeAfter,
                 'is-driven': several && driven === this,
-                'is-idle': several && driven !== this,
+                'is-idle': several && driven !== this && !this.finishing,
                 'is-dark': theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches,
             };
             for (const [state, on] of Object.entries(states)) this.$('.pill').classList.toggle(state, Boolean(on));
@@ -595,7 +659,7 @@
             this.$('.pick').title = hint('pick', 'Pick this one');
             this.$('.skip').title = hint('skip', 'Skip this one from now on');
             this.$('.skip').disabled = left.length < 2;
-            this.$('.note span').textContent = this.more ? `Making more like “${labels[this.more.option - 1]}”` : '';
+            this.$('.note span').textContent = this.finishing ? `Finishing off “${labels[this.picked - 1]}”` : this.more ? `Making more like “${labels[this.more.option - 1]}”` : '';
 
             // Only the top toggle has the ?, as there's no room above the others
             this.$('.help').hidden = isBeforeAfter || !this.isTop;
@@ -627,4 +691,6 @@
     }
 
     customElements.define('skiffle-toggle', SkiffleToggle);
+    if (document.readyState === 'complete') refocus();
+    else window.addEventListener('load', refocus, { once: true });
 })();

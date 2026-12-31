@@ -55,8 +55,10 @@ The toggle can tell you when the user picks, so they don't have to come back and
    <skiffle-toggle name="card" options="…" tell="http://127.0.0.1:52817/3f9c…"></skiffle-toggle>
    ```
 
-2. Just before you report the round, run `node scripts/wait.mjs <address> <name> [<name> …]` **in the background**, with every toggle's name. When it ends, it prints what was ticked, skipped or asked for, and you carry on from there without being asked: a tick is a pick (part 5).
+2. **Before the toggle goes on the page**, run `node scripts/wait.mjs <address> <name> [<name> …]` **in the background**, with every toggle's name. After M, the page shows a new set the moment it's there, and the user may pick before you've reported it. When it ends, it prints what was ticked, skipped or asked for, and you carry on from there without being asked: a tick is a pick (part 5).
 3. If it ends with some toggles still open, finish the ticked ones and wait again on the rest, with the same address. If the round ends another way, such as the user typing a number, stop it.
+
+With `tell`, the page also loads itself again once the toggle that was ticked, or asked for more, has gone from its HTML. So make every other change first, and swap or remove the `<skiffle-toggle>` **last**, or the user sees half of it. They only need to reload by hand for the first set. A page built by JavaScript relies on its own live reload instead: if it has none, tell them to reload.
 
 A ticked toggle doesn't come back on the page. If they ticked the wrong one, put the round back under a new name, with the skips left out.
 
@@ -97,6 +99,8 @@ Check that every selector matches real markup, every custom property exists, eac
 ## 5. When they pick
 
 A number means the option's original number, the one in brackets once some are skipped. A skipped option is never the pick: if that's what the number says, they mean the position on the toggle. Name the option you're building whenever there's doubt.
+
+With `tell` on the toggle, remove the `<skiffle-toggle>` itself last (see "Hearing about the pick").
 
 1. Move the pick's values into the normal rules, not `data-option` selectors, with comments that describe the result.
 2. Remove the toggle, the prototype CSS, the unused markup and any temporary files. Check the diff, and search for `data-option-<name>`.
