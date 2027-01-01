@@ -363,7 +363,7 @@
             form button:is(:hover, :focus-visible) { background: var(--mark-over); }
             form .screenshot { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.3; }
             /* Quiet, as most requests won't have one */
-            form .add { height: 24px; margin: -4px 0 -6px; padding: 0; border-radius: 4px; background: none; color: color-mix(in srgb, currentColor 68%, transparent); font-size: 11px; }
+            form .add { gap: 6px; height: 24px; margin: -4px 0 -6px; padding: 0; border-radius: 4px; background: none; color: color-mix(in srgb, currentColor 68%, transparent); font-size: 11px; }
             form .add:is(:hover, :focus-visible) { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
             .more.is-dragging { outline: 2px solid; outline-offset: -1px; }
             .thumbnail { flex-shrink: 0; box-sizing: border-box; width: 52px; height: 34px; border: 1px solid #8884; border-radius: 6px; object-fit: cover; }
@@ -404,7 +404,10 @@
                     <input id="comment" type="text" placeholder="Any changes? (optional)" autocomplete="off">
                     <button type="submit">${fan(18)}<span class="trim">Ask</span></button>
                     <div class="screenshot">
-                        <button type="button" class="add"><span class="trim"></span></button>
+                        <button type="button" class="add">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 7.3 8 12.8a3.3 3.3 0 0 1-4.7-4.7l5.6-5.6a2.2 2.2 0 0 1 3.1 3.1l-5.5 5.6a1.1 1.1 0 0 1-1.6-1.6l5-5"/></svg>
+                            <span class="trim"></span>
+                        </button>
                         <canvas class="thumbnail" aria-hidden="true"></canvas>
                         <span class="screenshot-note" role="status"></span>
                         <button type="button" class="remove" aria-label="Remove the screenshot" title="Remove the screenshot">×</button>
