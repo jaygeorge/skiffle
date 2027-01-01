@@ -362,15 +362,11 @@
             form button { display: flex; align-items: center; gap: 7px; padding-inline: 9px 12px; background: var(--mark); }
             form button:is(:hover, :focus-visible) { background: var(--mark-over); }
             form .screenshot { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.3; }
-            form .add {
-                flex: 1; justify-content: center; min-width: 0; padding-inline: 12px; border: 1px dashed color-mix(in srgb, currentColor 40%, transparent);
-                background: none; color: color-mix(in srgb, currentColor 76%, transparent);
-            }
-            form .add:is(:hover, :focus-visible), .is-dragging .add { border-color: currentColor; background: var(--mark); color: inherit; }
-            .is-dragging .add { border-style: solid; }
-            .add svg { flex-shrink: 0; }
+            /* Quiet, as most requests won't have one */
+            form .add { height: 24px; margin: -4px 0 -6px; padding: 0; border-radius: 4px; background: none; color: color-mix(in srgb, currentColor 68%, transparent); font-size: 11px; }
+            form .add:is(:hover, :focus-visible) { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+            .more.is-dragging { outline: 2px solid; outline-offset: -1px; }
             .thumbnail { flex-shrink: 0; box-sizing: border-box; width: 52px; height: 34px; border: 1px solid #8884; border-radius: 6px; object-fit: cover; }
-            .is-dragging .thumbnail { outline: 2px solid; outline-offset: 1px; }
             .screenshot-note { flex: 1; min-width: 0; }
             form .remove { flex-shrink: 0; justify-content: center; width: 34px; padding: 0; font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
             /* The fan's purple is hard to see on the dark button */
@@ -408,10 +404,7 @@
                     <input id="comment" type="text" placeholder="Anything to change? (optional)" autocomplete="off">
                     <button type="submit">${fan(18)}<span class="trim">Ask</span></button>
                     <div class="screenshot">
-                        <button type="button" class="add">
-                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><circle cx="5.5" cy="6.25" r="1"/><path d="m2 11.5 3.25-2.75 2 1.75L10.5 7l3.5 3.5"/></svg>
-                            <span class="trim"></span>
-                        </button>
+                        <button type="button" class="add"><span class="trim"></span></button>
                         <canvas class="thumbnail" aria-hidden="true"></canvas>
                         <span class="screenshot-note" role="status"></span>
                         <button type="button" class="remove" aria-label="Remove the screenshot" title="Remove the screenshot">×</button>
@@ -750,7 +743,7 @@
         }
 
         /** Shows the screenshot in the form, or with none, the hint that there can be one */
-        showScreenshot(image, hint = 'Drop or paste a screenshot') {
+        showScreenshot(image, hint = 'You can drop or paste a screenshot too') {
             this.adding = null;
             this.screenshot = image && draw(image, document.createElement('canvas'), SCREENSHOT_SIZE).toDataURL('image/jpeg', 0.9);
             if (image) draw(image, this.$('.thumbnail'), 320);

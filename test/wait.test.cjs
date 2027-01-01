@@ -61,12 +61,12 @@ const tests = {
         const [add, remove] = ['.add', '.remove'].map((part) => page.locator(`skiffle-toggle ${part}`));
         assert.equal(await give('drop'), false);
         await page.keyboard.press('m');
-        assert.equal(await add.innerText(), 'Drop or paste a screenshot');
+        assert.equal(await add.innerText(), 'You can drop or paste a screenshot too');
         assert.equal(await give('drop', 'text/plain'), true);
         await page.getByText('That isn’t an image').waitFor();
         assert.equal(await give('paste'), true);
         await remove.click();
-        assert.equal(await add.innerText(), 'Drop or paste a screenshot');
+        assert.equal(await add.innerText(), 'You can drop or paste a screenshot too');
         assert.equal(await give('dragover'), true);
         assert.equal(await give('drop'), true);
         // Typed without clicking back into the field, and sent from it
