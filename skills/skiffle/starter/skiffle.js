@@ -401,7 +401,7 @@
             <div class="more" popover="manual">
                 <form>
                     <label for="comment"></label>
-                    <input id="comment" type="text" placeholder="Anything to change? (optional)" autocomplete="off">
+                    <input id="comment" type="text" placeholder="Any changes? (optional)" autocomplete="off">
                     <button type="submit">${fan(18)}<span class="trim">Ask</span></button>
                     <div class="screenshot">
                         <button type="button" class="add"><span class="trim"></span></button>
