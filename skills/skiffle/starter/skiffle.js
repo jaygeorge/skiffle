@@ -14,7 +14,7 @@
  *                   "restore=shift+g" adds one that undoes a pick or a request for more until the change is in, or brings back everything skipped
  *                   Any changed from the ? are saved in localStorage (skiffle-keys), and win until this attribute changes
  *     tell          the address from scripts/wait.mjs, to tell your agent when something is picked or asked for. The page then loads
- *                   itself again once the agent has replaced the toggle or taken it out
+ *                   itself again once the agent has replaced the toggle or taken it out. It also lets a screenshot go with a request for more
  *     storage-key   where the choice is saved in localStorage (skiffle.<name>)
  *     stack         0 for the bottom toggle, 1 for the one above; otherwise they stack in page order
  *     theme         light or dark; otherwise it follows the system
@@ -35,6 +35,10 @@
     const SAVED_FOCUS = 'skiffle-focus';
     // How long to wait for the agent to change the page. After M, the options come back if it hasn't
     const WATCH_FOR = 15 * 60 * 1000;
+    // Each ends with the time of its request. In sessionStorage, as a few would fill localStorage
+    const SAVED_SCREENSHOT = 'skiffle-screenshot.';
+    // The longest side in pixels, which keeps small text readable
+    const SCREENSHOT_SIZE = 2000;
     const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'];
     const NAMES = { cmd: 'meta', command: 'meta', control: 'ctrl', option: 'alt', esc: 'escape', left: 'arrowleft', right: 'arrowright', up: 'arrowup', down: 'arrowdown', return: 'enter' };
     const SYMBOLS = { arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓', enter: '↵', plus: '+', comma: ',' };
@@ -186,6 +190,36 @@
         } catch {}
     }
 
+    /** The image in a paste, drop or file picker, or whatever file is there, to say it isn't one */
+    const imageIn = (files) => [...files].find((file) => file.type.startsWith('image/')) ?? files[0];
+
+    /** Draws an image on a canvas, no bigger than it is. Never through a URL, which the page's content security policy could block */
+    function draw(image, canvas, longest) {
+        const scale = Math.min(1, longest / Math.max(image.width, image.height));
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        const context = canvas.getContext('2d');
+        // JPEG would turn anything see-through black
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas;
+    }
+
+    // Anywhere on the page will do while the form is open, as a near miss would make the browser leave the page to show the file
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+        window.addEventListener(type, (event) => {
+            const toggle = [...toggles].find((toggle) => toggle.asking && toggle.takesScreenshots);
+            if (!toggle || !event.dataTransfer?.types.includes('Files')) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            event.dataTransfer.dropEffect = 'copy';
+            toggle.dragOver(type !== 'drop');
+            if (type === 'drop') toggle.addScreenshot(imageIn(event.dataTransfer.files));
+        }, true);
+    }
+
     window.addEventListener('input', (event) => { if (event.target.closest?.(TEXT_FIELD)) lastTyped = event.target; }, true);
 
     window.addEventListener('pointerdown', (event) => {
@@ -327,6 +361,18 @@
             form input:focus-visible { outline: 2px solid; outline-offset: -1px; }
             form button { display: flex; align-items: center; gap: 7px; padding-inline: 9px 12px; background: var(--mark); }
             form button:is(:hover, :focus-visible) { background: var(--mark-over); }
+            form .screenshot { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.3; }
+            form .add {
+                flex: 1; justify-content: center; min-width: 0; padding-inline: 12px; border: 1px dashed color-mix(in srgb, currentColor 40%, transparent);
+                background: none; color: color-mix(in srgb, currentColor 76%, transparent);
+            }
+            form .add:is(:hover, :focus-visible), .is-dragging .add { border-color: currentColor; background: var(--mark); color: inherit; }
+            .is-dragging .add { border-style: solid; }
+            .add svg { flex-shrink: 0; }
+            .thumbnail { flex-shrink: 0; box-sizing: border-box; width: 52px; height: 34px; border: 1px solid #8884; border-radius: 6px; object-fit: cover; }
+            .is-dragging .thumbnail { outline: 2px solid; outline-offset: 1px; }
+            .screenshot-note { flex: 1; min-width: 0; }
+            form .remove { flex-shrink: 0; justify-content: center; width: 34px; padding: 0; font: 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
             /* The fan's purple is hard to see on the dark button */
             .is-dark form .fan [fill="#7a2bd0"] { fill: #b98af0; }
 
@@ -361,6 +407,16 @@
                     <label for="comment"></label>
                     <input id="comment" type="text" placeholder="Anything to change? (optional)" autocomplete="off">
                     <button type="submit">${fan(18)}<span class="trim">Ask</span></button>
+                    <div class="screenshot">
+                        <button type="button" class="add">
+                            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2"/><circle cx="5.5" cy="6.25" r="1"/><path d="m2 11.5 3.25-2.75 2 1.75L10.5 7l3.5 3.5"/></svg>
+                            <span class="trim"></span>
+                        </button>
+                        <canvas class="thumbnail" aria-hidden="true"></canvas>
+                        <span class="screenshot-note" role="status"></span>
+                        <button type="button" class="remove" aria-label="Remove the screenshot" title="Remove the screenshot">×</button>
+                        <input class="file" type="file" accept="image/*" hidden>
+                    </div>
                 </form>
             </div>
             <div class="note" role="status">${fan(20)}<span></span></div>
@@ -422,6 +478,23 @@
             });
             this.$('.help').addEventListener('pointerleave', () => this.$('.help').classList.remove('is-shut'));
             this.$('form').addEventListener('submit', (event) => { event.preventDefault(); this.send(); });
+            this.$('.more').addEventListener('paste', (event) => {
+                const { files } = event.clipboardData;
+                // Some apps copy a picture of the text along with it
+                if (!this.takesScreenshots || !files.length || event.clipboardData.getData('text/plain')) return;
+                event.preventDefault();
+                this.addScreenshot(imageIn(files));
+            });
+            this.$('.add').addEventListener('click', () => this.$('.file').click());
+            this.$('.file').addEventListener('change', ({ target }) => {
+                if (target.files.length) this.addScreenshot(target.files[0]);
+                // So the same one can be chosen again
+                target.value = '';
+            });
+            this.$('.remove').addEventListener('click', () => {
+                this.showScreenshot(null);
+                this.$('#comment').focus();
+            });
             matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.isConnected && this.render());
         }
 
@@ -462,6 +535,8 @@
         get away() { return this.done || this.asked; }
         /** Only the note shows */
         get waiting() { return this.finishing || this.asked; }
+        /** There's someone to send one to. Otherwise the user tells the agent themselves, and can give it a screenshot there */
+        get takesScreenshots() { return ADDRESS.test(this.tell ?? ''); }
         get hasFocus() { return this.shadowRoot.activeElement !== null; }
 
         reset() {
@@ -508,8 +583,9 @@
             const { name, labels, rejected, picked, more } = this;
             if (!ADDRESS.test(this.tell ?? '') || !(picked || more || this.undone)) return;
             const at = this.reported = Math.max(Date.now(), (this.reported ?? 0) + 1);
+            const screenshot = more && !picked ? this.sentScreenshot(more.at) : undefined;
             try {
-                const { ok } = await fetch(this.tell, { method: 'POST', body: JSON.stringify({ name, labels, rejected, picked, more, at }) });
+                const { ok } = await fetch(this.tell, { method: 'POST', body: JSON.stringify({ name, labels, rejected, picked, more: more && { ...more, screenshot }, at }) });
                 if (ok) {
                     if (at === this.reported) this.undone = false;
                     return this.watch();
@@ -640,7 +716,7 @@
             this.render();
         }
 
-        /** Asks for more options like the one showing, with a comment if there is one */
+        /** Asks for more options like the one showing, with a comment and a screenshot if there are any */
         ask() {
             toggles.forEach((toggle) => toggle.closeKeys());
             // It may be inside a toggle, this one or another
@@ -648,16 +724,70 @@
             this.asking = true;
             this.$('form label').textContent = `More like “${this.labels[this.current - 1]}”`;
             this.$('#comment').value = this.more?.option === this.current ? this.more.comment : '';
+            this.$('.screenshot').hidden = !this.takesScreenshots;
+            this.showScreenshot(null);
             this.$('.more').showPopover();
             this.$('#comment').focus({ preventScroll: true });
         }
 
+        /** Lights up the form while a file is over the page. Nothing says for sure that it has left, so this goes by it going quiet */
+        dragOver(isOver) {
+            clearTimeout(this.dragging);
+            this.$('.more').classList.toggle('is-dragging', isOver);
+            if (isOver) this.dragging = setTimeout(() => this.dragOver(false), 600);
+        }
+
+        /** Takes a screenshot for the request, in place of any there already */
+        addScreenshot(file) {
+            const adding = this.adding = (async () => {
+                let [image, problem] = [null, null];
+                try { image = await createImageBitmap(file); } catch { problem = 'That isn’t an image. Try another'; }
+                // Closed, removed or replaced in the meantime
+                if (adding !== this.adding) return;
+                this.showScreenshot(image, problem);
+                this.$('#comment').focus({ preventScroll: true });
+            })();
+        }
+
+        /** Shows the screenshot in the form, or with none, the hint that there can be one */
+        showScreenshot(image, hint = 'Drop or paste a screenshot') {
+            this.adding = null;
+            this.screenshot = image && draw(image, document.createElement('canvas'), SCREENSHOT_SIZE).toDataURL('image/jpeg', 0.9);
+            if (image) draw(image, this.$('.thumbnail'), 320);
+            image?.close();
+            this.$('.add').hidden = Boolean(image);
+            this.$('.thumbnail').hidden = this.$('.remove').hidden = !image;
+            this.$('.add span').textContent = hint;
+            this.$('.screenshot-note').hidden = !image;
+            this.$('.screenshot-note').textContent = image ? 'Screenshot added' : '';
+        }
+
+        /** Keeps a screenshot until it's been sent, even if the page is loaded again first */
+        saveScreenshot(at) {
+            this.sent = { at, screenshot: this.screenshot };
+            try {
+                const inUse = [...toggles].map((toggle) => SAVED_SCREENSHOT + toggle.more?.at);
+                Object.keys(sessionStorage).filter((key) => key.startsWith(SAVED_SCREENSHOT) && !inUse.includes(key)).forEach((key) => sessionStorage.removeItem(key));
+                if (this.screenshot) sessionStorage.setItem(SAVED_SCREENSHOT + at, this.screenshot);
+            } catch {}
+        }
+
+        sentScreenshot(at) {
+            if (this.sent?.at === at) return this.sent.screenshot ?? undefined;
+            try { return sessionStorage.getItem(SAVED_SCREENSHOT + at) ?? undefined; } catch {}
+        }
+
         /** Hides the options too, as they're about to be replaced */
-        send() {
+        async send() {
+            // It may still be reading the screenshot
+            if (this.adding) await this.adding;
+            if (!this.asking) return;
             const comment = this.$('#comment').value.trim();
             this.stopAsking();
             const hadFocus = this.hasFocus;
-            Object.assign(this, { more: { option: this.current, comment, at: Date.now() }, undone: false });
+            const at = Date.now();
+            this.saveScreenshot(at);
+            Object.assign(this, { more: { option: this.current, comment, at }, undone: false });
             lastAnswered = this;
             this.publish();
             settle();
@@ -667,6 +797,8 @@
         stopAsking() {
             if (!this.asking) return;
             this.asking = false;
+            this.adding = null;
+            this.dragOver(false);
             this.$('.more').hidePopover();
             restoreTab(this.opener);
         }

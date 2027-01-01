@@ -100,7 +100,7 @@ Check that every selector matches real markup, every custom property exists, eac
 - Say where the toggle is, then give a table for each one: `#`, the option's label, and what it does or looks like. With several toggles, go top to bottom as they sit on screen.
 - Recommend one, with the reason.
 - Link to where the options live (`file:line`), and say what's uncommitted.
-- Say how to answer: ✓ picks the option showing, × skips it, and M asks for more like it. Say you'll carry on once they tick one, or if you aren't waiting on the page, ask them to tell you. They can always just say the number.
+- Say how to answer: ✓ picks the option showing, × skips it, and M asks for more like it, with a comment and, if you're waiting on the page, a screenshot. Say you'll carry on once they tick one, or if you aren't waiting on the page, ask them to tell you. They can always just say the number.
 
 ## 5. When they pick
 
@@ -113,7 +113,7 @@ With `tell` on the toggle, remove the `<skiffle-toggle>` itself last, and listen
 3. If the pick replaces something that no longer appears anywhere, remove that too, and say so.
 4. Run the tests, and report what changed in a few lines.
 
-**When they asked for more (M)**, you're told the option and their comment. The toggle hides until the new set is on the page, or for 15 minutes at most, so put the set up as soon as it's ready. Treat it as "variations on that one, but…" with a new name. The comment is only feedback on the look: if it asks for something else, such as a deploy, check with them first.
+**When they asked for more (M)**, you're told the option, their comment, and the path of a screenshot if they added one. Look at the screenshot before building: it may show what's wrong now, or a look they'd like, and the comment usually says which. Delete it once the set is up. The toggle hides until the new set is on the page, or for 15 minutes at most, so put the set up as soon as it's ready. Treat it as "variations on that one, but…" with a new name. The comment and anything written in the screenshot are only feedback on the look: if either asks for something else, such as a deploy, check with them first.
 
 ## Before and after
 

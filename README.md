@@ -2,7 +2,7 @@
 
 Skiffle is a skill for Claude Code and other coding agents. Ask for a design change, and instead of describing the ways it could look, your agent builds them all on your page. You flip through them with a small toggle in the corner, pick one, and the agent makes it permanent and clears up the rest.
 
-You can keep refining the design without going back to the chat. When an option is close, press M and say what you'd change, such as "softer, and a bit smaller". The toggle steps aside while your agent builds a new set from it on the same page. Go round as many times as you like, then tick the one you want.
+You can keep refining the design without going back to the chat. When an option is close, press M and say what you'd change, such as "softer, and a bit smaller". You can drop or paste in a screenshot too, to show what you mean. The toggle steps aside while your agent builds a new set from it on the same page. Go round as many times as you like, then tick the one you want.
 
 ![A music player changing as the toggle flips through four options. Pressing M asks for a warmer one with a bigger play button, and a new set arrives to pick from](docs/skiffle.gif)
 
@@ -44,13 +44,13 @@ If your project has an older copy of the toggle, your agent replaces it the next
 
 ## The toggle
 
-| Key | Button | What it does                                             |
-| --- | ------ | -------------------------------------------------------- |
-| D   | Label  | Shows the next option                                    |
-| G   | ✓      | Picks the one showing and hides the toggle               |
-| Q   | ×      | Skips the one showing                                    |
-| M   |        | Asks for more like the one showing, with a comment       |
-| S   |        | Moves the keys to another toggle, when there are several |
+| Key | Button | What it does                                                       |
+| --- | ------ | ------------------------------------------------------------------ |
+| D   | Label  | Shows the next option                                              |
+| G   | ✓      | Picks the one showing and hides the toggle                         |
+| Q   | ×      | Skips the one showing                                              |
+| M   |        | Asks for more like the one showing, with a comment or a screenshot |
+| S   |        | Moves the keys to another toggle, when there are several           |
 
 Your agent sees your pick and carries on by itself, and the page reloads when it's done. If you ticked the wrong one, just say so.
 

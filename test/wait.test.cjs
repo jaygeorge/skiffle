@@ -1,7 +1,7 @@
 // The toggle telling scripts/wait.mjs about picks, with a real page, server and key presses. Takes about 25 seconds, as it waits for real
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
-const { readFileSync } = require('node:fs');
+const { readFileSync, rmSync } = require('node:fs');
 const { createServer } = require('node:http');
 const path = require('node:path');
 const playwright = require('playwright');
@@ -45,6 +45,46 @@ const tests = {
         await page.keyboard.press('Enter');
         assert.equal(await wait.end, 'card: asked for more like #2 · Two, with the comment "“softer”, é"');
     },
+    async 'M passes a screenshot on, pasted or dropped anywhere, even if the page is loaded again first'({ open, address }) {
+        const page = await open('card');
+        const give = (type, kind = 'image/png') => page.evaluate(async ([type, kind]) => {
+            const canvas = Object.assign(document.createElement('canvas'), { width: 3000, height: 1500 });
+            canvas.getContext('2d').fillRect(0, 0, 3000, 1500);
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+            const data = new DataTransfer();
+            data.items.add(new File([kind === 'image/png' ? blob : 'hello'], 'file', { type: kind }));
+            const target = type === 'paste' ? document.querySelector('skiffle-toggle').shadowRoot.querySelector('#comment') : document.querySelector('p');
+            const event = type === 'paste' ? new ClipboardEvent(type, { clipboardData: data, bubbles: true, cancelable: true, composed: true }) : new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            return event.defaultPrevented;
+        }, [type, kind]);
+        const [add, remove] = ['.add', '.remove'].map((part) => page.locator(`skiffle-toggle ${part}`));
+        assert.equal(await give('drop'), false);
+        await page.keyboard.press('m');
+        assert.equal(await add.innerText(), 'Drop or paste a screenshot');
+        assert.equal(await give('drop', 'text/plain'), true);
+        await page.getByText('That isn’t an image').waitFor();
+        assert.equal(await give('paste'), true);
+        await remove.click();
+        assert.equal(await add.innerText(), 'Drop or paste a screenshot');
+        assert.equal(await give('dragover'), true);
+        assert.equal(await give('drop'), true);
+        // Typed without clicking back into the field, and sent from it
+        await remove.waitFor();
+        await page.keyboard.type('like this');
+        await page.keyboard.press('Enter');
+        assert.ok((await page.evaluate(() => localStorage.getItem('skiffle.card'))).length < 300);
+        await page.reload();
+        const wait = start(address, 'card');
+        const [, file] = (await wait.end).match(/^card: asked for more like #1 · One, with the comment "like this" and a screenshot, (.+\.jpg)$/) ?? [];
+        assert.ok(file, wait.text);
+        const size = await page.evaluate(async (bytes) => {
+            const { width, height } = await createImageBitmap(new Blob([Uint8Array.from(atob(bytes), (letter) => letter.charCodeAt())]));
+            return [width, height];
+        }, readFileSync(file, 'base64'));
+        rmSync(path.dirname(file), { recursive: true });
+        assert.deepEqual(size, [2000, 1000]);
+    },
     async 'while a pick is being built, undoing or changing it gets through, and a reload does not'({ open, address }) {
         const page = await open('card');
         const press = async (...keys) => { for (const key of keys) await page.keyboard.press(key); };
@@ -70,7 +110,7 @@ const tests = {
         const pick = { name: 'card', labels: ['One'], rejected: [], picked: 1, more: null, at: 1 };
         assert.equal(await send(address.slice(0, -1), pick), 404);
         assert.equal(await send(address, { ...pick, name: 'other' }), 204);
-        for (const wrong of [{ picked: 2 }, { at: 'now' }, { rejected: null }, { labels: 'One' }, { more: { option: 1 } }]) assert.equal(await send(address, { ...pick, ...wrong }), 400);
+        for (const wrong of [{ picked: 2 }, { at: 'now' }, { rejected: null }, { labels: 'One' }, { more: { option: 1 } }, { more: { option: 1, comment: '', screenshot: '/etc/hosts' } }]) assert.equal(await send(address, { ...pick, ...wrong }), 400);
         await sleep(6000);
         assert.equal(wait.ended, false);
         wait.stop();

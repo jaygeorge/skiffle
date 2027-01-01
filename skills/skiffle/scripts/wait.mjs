@@ -9,12 +9,17 @@
  *
  * It ends a second after every toggle is ticked, or 5 after M asks for more. When only some are ticked, it gives the others 20.
  * The toggle keeps trying until something is listening, so a tick from before this started still arrives.
+ * A screenshot sent with M is saved in a temporary folder, and its path printed.
  * It only listens on this computer, and the address has a random part, so other sites can't send it anything.
  */
 import { randomBytes } from 'node:crypto';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-const ALL_TICKED = 1000, SOME_TICKED = 20000, ASKED = 5000, LIMIT = 7 * 24 * 3600 * 1000, BIGGEST = 100000;
+const ALL_TICKED = 1000, SOME_TICKED = 20000, ASKED = 5000, LIMIT = 7 * 24 * 3600 * 1000, BIGGEST = 20000000;
+const SCREENSHOT = /^data:image\/jpeg;base64,[\w+/]+=*$/;
 const [address, ...rest] = process.argv.slice(2);
 const split = rest.includes('--picked') ? rest.indexOf('--picked') : rest.length;
 const names = rest.slice(0, split);
@@ -53,6 +58,9 @@ function wait(port, path) {
             response.writeHead(toggle ? 204 : 400).end();
             // Requests can arrive out of order
             if (!toggle || !(names.includes(toggle.name) || building.has(toggle.name)) || toggle.at < toggles.get(toggle.name)?.at) return;
+            // The same request again, from a tab that no longer has its screenshot
+            const before = toggles.get(toggle.name)?.more;
+            if (toggle.more && toggle.more.at === before?.at) toggle.more.screenshot ??= before.screenshot;
             toggles.set(toggle.name, toggle);
             clearTimeout(timer);
             const ticked = names.filter((name) => toggles.get(name)?.picked).length;
@@ -98,7 +106,8 @@ function read(body) {
         const { name, labels, picked, rejected, more, at } = JSON.parse(body);
         const isOption = (option) => Number.isInteger(option) && option >= 1 && option <= labels.length;
         const right = typeof name === 'string' && Array.isArray(labels) && Number.isFinite(at) && (picked === null || isOption(picked))
-            && rejected.every(isOption) && (more === null || (isOption(more.option) && typeof more.comment === 'string'));
+            && rejected.every(isOption) && (more === null || (isOption(more.option) && typeof more.comment === 'string'
+                && (more.screenshot === undefined || (typeof more.screenshot === 'string' && SCREENSHOT.test(more.screenshot)))));
         return right ? { name, labels, picked, rejected, more, at } : null;
     } catch { return null; }
 }
@@ -108,8 +117,17 @@ function describe(toggle) {
     const { labels, picked, rejected, more } = toggle;
     const option = (number) => `#${number} · ${labels[number - 1]}`;
     const comment = more?.comment ? `with the comment ${JSON.stringify(more.comment)}` : 'with no comment';
+    const screenshot = !picked && more?.screenshot ? ` and a screenshot, ${save(more.screenshot)}` : '';
     return [
-        picked ? `ticked ${option(picked)}` : more ? `asked for more like ${option(more.option)}, ${comment}` : 'nothing picked yet',
+        picked ? `ticked ${option(picked)}` : more ? `asked for more like ${option(more.option)}, ${comment}${screenshot}` : 'nothing picked yet',
         rejected.length && `skipped ${rejected.map(option).join(', ')}`,
     ].filter(Boolean).join('; ');
+}
+
+function save(screenshot) {
+    try {
+        const file = join(mkdtempSync(join(tmpdir(), 'skiffle-')), 'screenshot.jpg');
+        writeFileSync(file, Buffer.from(screenshot.slice(screenshot.indexOf(',') + 1), 'base64'));
+        return file;
+    } catch (error) { return `which couldn't be saved (${error.message})`; }
 }
