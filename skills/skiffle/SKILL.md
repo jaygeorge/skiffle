@@ -15,7 +15,7 @@ Any change to what's on screen where the result isn't spelled out ("refine the d
 
 ## The toggle
 
-`starter/skiffle.js`, next to this file, is the whole thing: a `<skiffle-toggle>` element with its own styles and no dependencies. Copy it into the project as it is (with `cp`, as the long line at the end is its font), without restyling it. Its attributes are listed at the top of the file.
+`starter/skiffle.js`, next to this file, is the whole thing: a `<skiffle-toggle>` element with its own styles and no dependencies. Copy it into the project as it is (with `cp`), without restyling it. Its attributes are listed at the top of the file.
 
 ```html
 <script src="/skiffle.js" defer></script>

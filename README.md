@@ -98,4 +98,4 @@ npm test
 
 ## Licence
 
-MIT. The toggle's font is [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), built into `skiffle.js` under the [SIL Open Font License](licenses/JetBrainsMono-OFL.txt).
+MIT

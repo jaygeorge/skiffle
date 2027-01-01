@@ -21,14 +21,13 @@ const tests = {
             }
         }
     },
-    async 'it brings its own font, even where the page allows none'({ open }) {
-        const { page } = await open(`<meta http-equiv="Content-Security-Policy" content="font-src 'none'">${toggle()}`);
-        const fonts = await page.evaluate(async () => {
-            await document.fonts.ready;
-            const style = getComputedStyle(document.querySelector('skiffle-toggle').shadowRoot.querySelector('.next'));
-            return { used: style.fontFamily.split(',')[0].replace(/["']/g, ''), loaded: [...document.fonts].map(({ family, status }) => `${family.replace(/["']/g, '')} ${status}`) };
+    async 'it uses the system font, whatever the page uses'({ open }) {
+        const { page } = await open(`<style>body { font: 30px/2 serif; }</style>${toggle()}`);
+        const font = await page.evaluate(() => {
+            const { fontFamily, fontSize } = getComputedStyle(document.querySelector('skiffle-toggle').shadowRoot.querySelector('.next'));
+            return { fontFamily, fontSize, loaded: document.fonts.size };
         });
-        assert.deepEqual(fonts, { used: 'Skiffle JetBrains Mono', loaded: ['Skiffle JetBrains Mono loaded'] });
+        assert.deepEqual(font, { fontFamily: 'system-ui, sans-serif', fontSize: '13px', loaded: 0 });
         await page.close();
     },
     async 'M and a click on the toggle carry on from where the page was last clicked'({ open }) {
